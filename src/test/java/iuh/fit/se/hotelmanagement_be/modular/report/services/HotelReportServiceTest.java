@@ -75,6 +75,7 @@ class HotelReportServiceTest {
         roomRevenueDetail.setActualCheckInTime(startDate.atTime(15, 0));
         roomRevenueDetail.setStatus(BookingStatusType.CHECKED_OUT);
         roomRevenueDetail.setRoomSubTotal(270000.0);
+        roomRevenueDetail.setEarlyCheckInFee(new BigDecimal("10000"));
         roomRevenueDetail.setNightlyPrices(List.of(
                 nightlyPrice(startDate, "120000"),
                 nightlyPrice(endDate, "130000"),
@@ -85,17 +86,20 @@ class HotelReportServiceTest {
         legacyRoomRevenueDetail.setCheckoutTime(endDate.plusDays(1).atTime(12, 0));
         legacyRoomRevenueDetail.setStatus(BookingStatusType.CHECKED_OUT);
         legacyRoomRevenueDetail.setRoomSubTotal(200000.0);
+        legacyRoomRevenueDetail.setEarlyCheckInFee(new BigDecimal("5000"));
         BookingDetail currentlyCheckedInRoom = new BookingDetail();
         currentlyCheckedInRoom.setCheckinTime(endDate.atTime(14, 0));
         currentlyCheckedInRoom.setActualCheckInTime(endDate.atTime(15, 0));
         currentlyCheckedInRoom.setStatus(BookingStatusType.CHECKED_IN);
         currentlyCheckedInRoom.setRoomSubTotal(180000.0);
+        currentlyCheckedInRoom.setEarlyCheckInFee(new BigDecimal("8000"));
         BookingDetail previouslyCheckedInRoom = new BookingDetail();
         previouslyCheckedInRoom.setCheckinTime(startDate.minusDays(1).atTime(14, 0));
         previouslyCheckedInRoom.setActualCheckInTime(startDate.minusDays(1).atTime(15, 0));
         previouslyCheckedInRoom.setCheckoutTime(endDate.plusDays(1).atTime(12, 0));
         previouslyCheckedInRoom.setStatus(BookingStatusType.CHECKED_OUT);
         previouslyCheckedInRoom.setRoomSubTotal(900000.0);
+        previouslyCheckedInRoom.setEarlyCheckInFee(new BigDecimal("999999"));
         when(bookingRepository.findRoomRevenueDetailsForPeriod(
                 7L,
                 startDate.atStartOfDay(),
@@ -107,6 +111,12 @@ class HotelReportServiceTest {
                 currentlyCheckedInRoom,
                 previouslyCheckedInRoom
         ));
+        when(bookingRepository.sumLateCheckOutFeesForPeriod(
+                7L,
+                startDate.atStartOfDay(),
+                endDate.plusDays(1).atStartOfDay(),
+                BookingStatusType.CHECKED_OUT
+        )).thenReturn(new BigDecimal("35000"));
         BookingRepository.RoomTypeBookingReportProjection standardRoomBookings =
                 mock(BookingRepository.RoomTypeBookingReportProjection.class);
         when(standardRoomBookings.getRoomType()).thenReturn(RoomType.STANDARD);
@@ -231,6 +241,8 @@ class HotelReportServiceTest {
         assertEquals(new BigDecimal("25000"), report.cashChangeReturned());
         assertEquals(new BigDecimal("400000"), report.netCashReceived());
         assertEquals(0, new BigDecimal("650000").compareTo(report.roomRevenue()));
+        assertEquals(0, new BigDecimal("23000").compareTo(report.earlyCheckInRevenue()));
+        assertEquals(0, new BigDecimal("35000").compareTo(report.lateCheckOutRevenue()));
         assertEquals(3, report.serviceUsageCount());
         assertEquals(1, report.dailyServiceRevenue().size());
         assertEquals(0, new BigDecimal("125000")

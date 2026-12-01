@@ -15,6 +15,8 @@ public record HotelReportResponse(
         BigDecimal cashChangeReturned,
         BigDecimal netCashReceived,
         BigDecimal roomRevenue,
+        BigDecimal earlyCheckInRevenue,
+        BigDecimal lateCheckOutRevenue,
         BigDecimal serviceRevenue,
         long serviceUsageCount,
         List<DailyServiceRevenueResponse> dailyServiceRevenue,

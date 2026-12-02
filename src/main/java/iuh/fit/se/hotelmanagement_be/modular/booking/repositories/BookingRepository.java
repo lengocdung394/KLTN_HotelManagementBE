@@ -12,6 +12,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -56,6 +57,22 @@ public interface BookingRepository extends JpaRepository<Booking, String> {
             @Param("start") LocalDateTime start,
             @Param("end") LocalDateTime end,
             @Param("revenueRoomStatuses") List<BookingStatusType> revenueRoomStatuses
+    );
+
+    @Query("""
+            SELECT SUM(bd.lateCheckOutFee)
+            FROM Booking b
+            JOIN b.bookingDetails bd
+            WHERE b.hotel.id = :hotelId
+              AND COALESCE(bd.actualCheckOutTime, bd.checkoutTime) >= :start
+              AND COALESCE(bd.actualCheckOutTime, bd.checkoutTime) < :end
+              AND bd.status = :checkedOutStatus
+            """)
+    BigDecimal sumLateCheckOutFeesForPeriod(
+            @Param("hotelId") Long hotelId,
+            @Param("start") LocalDateTime start,
+            @Param("end") LocalDateTime end,
+            @Param("checkedOutStatus") BookingStatusType checkedOutStatus
     );
 
     @Query("""

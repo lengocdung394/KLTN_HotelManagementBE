@@ -20,7 +20,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -43,7 +42,7 @@ public class ChatbotBookingServiceImpl implements ChatbotBookingService {
 
         // Resolve Promotion Code to ID if present
         String actualPromoId = null;
-        if (request.getPromoCode() != null && !request.getPromoCode().isEmpty() && !"DEMO2K".equalsIgnoreCase(request.getPromoCode().trim())) {
+        if (request.getPromoCode() != null && !request.getPromoCode().isEmpty()) {
             actualPromoId = promotionRepository.findByCodeAndDeletedFalse(request.getPromoCode())
                     .map(iuh.fit.se.hotelmanagement_be.modular.promotion.entities.Promotion::getId)
                     .orElse(request.getPromoCode()); // Fallback to raw value if not found, let BookingService handle the error
@@ -136,14 +135,6 @@ public class ChatbotBookingServiceImpl implements ChatbotBookingService {
         Order order = orderRepository.findByBookingId(bookingResponse.getBookingId()).orElseThrow(() ->
                 new RuntimeException("Order not generated for booking: " + bookingResponse.getBookingId())
         );
-        
-        // HACK: IF DEMO2K, SET TOTAL AMOUNT TO 2000
-        if (request.getPromoCode() != null && "DEMO2K".equalsIgnoreCase(request.getPromoCode().trim())) {
-            order.setTotalAmount(BigDecimal.valueOf(2000));
-            order.setRemainingAmount(BigDecimal.valueOf(2000));
-            order.setDiscountAmountTotal(order.getRoomTotalAmount().add(order.getServiceTotalAmount()).subtract(BigDecimal.valueOf(2000)));
-        }
-
         Long orderCode = 100000L + (long) (Math.random() * 900000L);
         orderRepository.save(order);
 

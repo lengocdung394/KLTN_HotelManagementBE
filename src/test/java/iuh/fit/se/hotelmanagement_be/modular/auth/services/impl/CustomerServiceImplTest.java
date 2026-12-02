@@ -9,6 +9,7 @@ import iuh.fit.se.hotelmanagement_be.exception.AppException;
 import iuh.fit.se.hotelmanagement_be.exception.ErrorCode;
 import iuh.fit.se.hotelmanagement_be.modular.auth.requests.CustomerCheckRequest;
 import iuh.fit.se.hotelmanagement_be.modular.auth.requests.CustomerRegisterRequest;
+import iuh.fit.se.hotelmanagement_be.modular.promotion.services.CustomerPromotionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -36,6 +37,7 @@ class CustomerServiceImplTest {
     @Mock PasswordEncoder passwordEncoder;
     @Mock CustomerSocketEmitter customerSocketEmitter;
     @Mock AccountSocketEmitter accountSocketEmitter;
+    @Mock CustomerPromotionService customerPromotionService;
 
     private CustomerServiceImpl customerService;
 
@@ -50,7 +52,8 @@ class CustomerServiceImplTest {
                 roleRepository,
                 passwordEncoder,
                 customerSocketEmitter,
-                accountSocketEmitter);
+                accountSocketEmitter,
+                customerPromotionService);
     }
 
     @Test

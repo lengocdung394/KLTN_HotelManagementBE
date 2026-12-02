@@ -35,6 +35,7 @@ public class CustomerPromotionController {
             description = "Truy vấn toàn bộ các mã giảm giá, voucher mà một khách hàng cụ thể đã lưu vào ví ưu đãi, kèm theo mô tả chi tiết, điều kiện áp dụng và thời hạn."
     )
 
+    @PreAuthorize("hasRole('CUSTOMER')")
     public ApiResponse<List<PromotionGetListByCustomerResponse>> getSavedPromotionsByCustomer(
             @Parameter(description = "ID của khách hàng cần tra cứu kho voucher", example = "1")
             @PathVariable String customerId) {

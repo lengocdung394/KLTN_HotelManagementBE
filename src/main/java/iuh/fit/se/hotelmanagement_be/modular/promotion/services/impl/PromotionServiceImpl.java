@@ -210,6 +210,7 @@ public class PromotionServiceImpl implements PromotionService {
         return promotionRepository
                 .findAllByStatusAndDeletedFalseOrderByCreatedAtDesc(PromotionStatus.ACTIVE)
                 .stream()
+                .filter(p -> !Promotion.SIGNUP_WELCOME_CODE.equalsIgnoreCase(p.getCode()))
                 .filter(p -> p.getEndDate() == null || !now.isAfter(p.getEndDate()))
                 .filter(p -> p.getStartDate() == null || !now.isBefore(p.getStartDate()))
                 .map(this::toResponse)

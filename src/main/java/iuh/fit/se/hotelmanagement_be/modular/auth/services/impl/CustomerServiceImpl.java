@@ -16,6 +16,7 @@ import iuh.fit.se.hotelmanagement_be.modular.auth.requests.VerifyOtpRequest;
 import iuh.fit.se.hotelmanagement_be.modular.auth.requests.WalkInCustomerRequest;
 import iuh.fit.se.hotelmanagement_be.modular.auth.responses.*;
 import iuh.fit.se.hotelmanagement_be.modular.auth.services.CustomerService;
+import iuh.fit.se.hotelmanagement_be.modular.promotion.services.CustomerPromotionService;
 import jakarta.transaction.Transactional;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -42,6 +43,7 @@ public class CustomerServiceImpl implements CustomerService {
     PasswordEncoder passwordEncoder;
     CustomerSocketEmitter customerSocketEmitter;
     AccountSocketEmitter accountSocketEmitter;
+    CustomerPromotionService customerPromotionService;
 
     @Override
     public CustomerResponse createWalkInCustomer(WalkInCustomerRequest request, Long hotelId) {
@@ -226,6 +228,8 @@ public class CustomerServiceImpl implements CustomerService {
 
         Customer savedCustomer =
                 customerRepository.save(customer);
+
+        customerPromotionService.grantSignupWelcomePromotion(savedCustomer);
 
         // ban socket khi ma tao tai khoan
         accountSocketEmitter.emitAccountCreated(

@@ -6,6 +6,8 @@ import iuh.fit.se.hotelmanagement_be.modular.auth.entities.Account;
 import iuh.fit.se.hotelmanagement_be.modular.auth.entities.Customer;
 import iuh.fit.se.hotelmanagement_be.modular.promotion.entities.CustomerPromotion;
 import iuh.fit.se.hotelmanagement_be.modular.promotion.entities.Promotion;
+import iuh.fit.se.hotelmanagement_be.modular.promotion.enums.PromotionDiscountType;
+import iuh.fit.se.hotelmanagement_be.modular.promotion.enums.PromotionScope;
 import iuh.fit.se.hotelmanagement_be.modular.promotion.enums.PromotionStatus;
 import iuh.fit.se.hotelmanagement_be.modular.promotion.repositories.CustomerPromotionRepository;
 import iuh.fit.se.hotelmanagement_be.modular.promotion.repositories.PromotionRepository;
@@ -38,6 +40,15 @@ public class CustomerPromotionServiceImpl implements CustomerPromotionService {
     @Override
     @Transactional
     public List<PromotionGetListByCustomerResponse> getPromotionsByCustomerId(String customerId) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()
+                || !(authentication.getPrincipal() instanceof Account account)) {
+            throw new AppException(ErrorCode.UNAUTHENTICATED);
+        }
+        if (account.getCustomer() == null || !customerId.equals(account.getCustomer().getId())) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+
         log.info("==> [API] Đang lấy danh sách mã khuyến mãi cho khách hàng có ID: {}...", customerId);
 
         List<CustomerPromotion> customerPromotions = customerPromotionRepository.findByCustomerId(customerId);
@@ -116,6 +127,57 @@ public class CustomerPromotionServiceImpl implements CustomerPromotionService {
         return getPromotionsByCustomerId(customer.getId());
     }
 
+    @Override
+    @Transactional
+    public void grantSignupWelcomePromotion(Customer customer) {
+        Promotion candidate = promotionRepository
+                .findByCodeAndDeletedFalse(Promotion.SIGNUP_WELCOME_CODE)
+                .orElseThrow(() -> {
+                    log.error("Không tìm thấy chương trình ưu đãi đăng ký {}", Promotion.SIGNUP_WELCOME_CODE);
+                    return new AppException(ErrorCode.PROMOTION_NOT_FOUND);
+                });
+
+        Promotion promotion = promotionRepository
+                .findByIdAndDeletedFalseForUpdate(candidate.getId())
+                .orElseThrow(() -> {
+                    log.error("Chương trình ưu đãi đăng ký {} đã bị xóa", Promotion.SIGNUP_WELCOME_CODE);
+                    return new AppException(ErrorCode.PROMOTION_NOT_FOUND);
+                });
+
+        LocalDateTime now = LocalDateTime.now();
+        if (promotion.getStatus() != PromotionStatus.ACTIVE) {
+            throw new AppException(ErrorCode.PROMOTION_INACTIVE);
+        }
+        if ((promotion.getStartDate() != null && now.isBefore(promotion.getStartDate()))
+                || (promotion.getEndDate() != null && now.isAfter(promotion.getEndDate()))) {
+            throw new AppException(ErrorCode.PROMOTION_EXPIRED);
+        }
+
+        if (customerPromotionRepository.existsByCustomerIdAndPromotionId(customer.getId(), promotion.getId())) {
+            return;
+        }
+
+        if (promotion.getUsageLimit() != null
+                && PromotionUsageLimit.isExhausted(
+                        promotion.getUsageLimit(),
+                        customerPromotionRepository.countByPromotionId(promotion.getId()),
+                        promotion.getUsedCount() != null ? promotion.getUsedCount() : 0,
+                        customerPromotionRepository.countUsedByPromotionId(promotion.getId()))) {
+            throw new AppException(ErrorCode.PROMOTION_USAGE_LIMIT_EXCEEDED);
+        }
+
+        int claimedCount = promotion.getClaimedCount() != null ? promotion.getClaimedCount() : 0;
+        promotion.setClaimedCount(claimedCount + 1);
+        promotionRepository.save(promotion);
+        customerPromotionRepository.save(CustomerPromotion.builder()
+                .customer(customer)
+                .promotion(promotion)
+                .isUsed(false)
+                .createdAt(now)
+                .build());
+        log.info("Đã tự động cấp voucher đăng ký cho khách hàng {}", customer.getId());
+    }
+
 
     @Override
     @Transactional
@@ -137,6 +199,9 @@ public class CustomerPromotionServiceImpl implements CustomerPromotionService {
         Promotion promotion = promotionRepository
                 .findByIdAndDeletedFalseForUpdate(request.getPromotionId())
                 .orElseThrow(() -> new AppException(ErrorCode.PROMOTION_NOT_FOUND));
+        if (Promotion.SIGNUP_WELCOME_CODE.equalsIgnoreCase(promotion.getCode())) {
+            throw new IllegalStateException("Voucher đăng ký được tự động cấp vào ví khách hàng.");
+        }
 
         LocalDateTime now = LocalDateTime.now();
 

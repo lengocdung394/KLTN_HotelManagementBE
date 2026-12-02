@@ -2,8 +2,11 @@ package iuh.fit.se.hotelmanagement_be.config;
 
 import com.corundumstudio.socketio.AuthorizationResult;
 import com.corundumstudio.socketio.SocketIOServer;
+import io.jsonwebtoken.security.Keys;
 import iuh.fit.se.hotelmanagement_be.modular.auth.repositories.AccountRepository;
+import iuh.fit.se.hotelmanagement_be.modular.chat.services.LiveChatService;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -11,28 +14,29 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 
-import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
-
-import iuh.fit.se.hotelmanagement_be.modular.chat.services.LiveChatService;
 
 @Configuration
 @Slf4j
 public class SocketIOConfig {
     private final AccountRepository accountRepository;
     private final LiveChatService liveChatService;
+    private final String jwtSecret;
 
-    public SocketIOConfig(AccountRepository accountRepository, LiveChatService liveChatService) {
+    public SocketIOConfig(
+            AccountRepository accountRepository,
+            LiveChatService liveChatService,
+            @Value("${application.security.jwt.secret-key}") String jwtSecret) {
         this.accountRepository = accountRepository;
         this.liveChatService = liveChatService;
+        this.jwtSecret = jwtSecret;
     }
 
     @Bean
     public JwtDecoder jwtDecoder() {
-        String secretKey = "404E635266556A586E3272357538782F413F4428472B4B6250655368566D5971";
-        byte[] keyBytes = secretKey.getBytes(StandardCharsets.UTF_8);
-        SecretKeySpec originalKey = new SecretKeySpec(keyBytes, 0, keyBytes.length, "HmacSHA256");
-        return NimbusJwtDecoder.withSecretKey(originalKey).build();
+        return NimbusJwtDecoder.withSecretKey(
+                Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8))
+        ).build();
     }
 
 

@@ -36,10 +36,10 @@ public class RbacInitializer implements CommandLineRunner {
     private final EmployeeRepository employeeRepository;
     private final PasswordEncoder passwordEncoder;
 
-    @Value("${BOOTSTRAP_SUPER_ADMIN_EMAIL:}")
+    @Value("${app.bootstrap.super-admin.email:}")
     private String superAdminEmail;
 
-    @Value("${BOOTSTRAP_SUPER_ADMIN_PASSWORD:}")
+    @Value("${app.bootstrap.super-admin.password:}")
     private String superAdminPassword;
 
     @Override

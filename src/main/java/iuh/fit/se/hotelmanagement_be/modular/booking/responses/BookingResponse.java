@@ -20,6 +20,7 @@ public class BookingResponse {
     String customerId;
     String customerName;
     Long hotelId;
+    String hotelName;
     BookingStatus bookingStatus;
     BookingChannel bookingChannel;
     String paymentMethod;

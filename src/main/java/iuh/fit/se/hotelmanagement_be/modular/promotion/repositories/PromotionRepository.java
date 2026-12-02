@@ -24,6 +24,7 @@ public interface PromotionRepository extends JpaRepository<Promotion, String> {
     boolean existsByCodeAndDeletedFalse(String code);
 
     boolean existsByCodeAndIdNotAndDeletedFalse(String code, String id);
+    Optional<Promotion> findByCode(String code);
     Optional<Promotion> findByCodeAndDeletedFalse(String code);
     @Query(value = """
         SELECT p.* FROM promotions p

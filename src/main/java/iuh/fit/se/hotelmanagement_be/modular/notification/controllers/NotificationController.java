@@ -12,6 +12,7 @@ import iuh.fit.se.hotelmanagement_be.modular.notification.responses.Notification
 import iuh.fit.se.hotelmanagement_be.modular.notification.services.NotificationService;
 import iuh.fit.se.hotelmanagement_be.shared.dtos.ApiResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -24,6 +25,9 @@ import org.springframework.web.bind.annotation.*;
 public class NotificationController {
     private final NotificationService notificationService;
     private final AccountRepository accountRepository;
+
+    @Value("${app.bootstrap.super-admin.email:}")
+    private String bootstrapSuperAdminEmail;
 
     private Account resolveAccount(Authentication authentication, Long hotelId) {
         if (authentication != null && authentication.getPrincipal() instanceof Account acc) {
@@ -46,7 +50,7 @@ public class NotificationController {
             var acc = accountRepository.findByIdWithProfiles(superAdmins.get(0));
             if (acc.isPresent()) return acc.get();
         }
-        return accountRepository.findByEmail("quanly.saigon@senviet.vn").orElse(null);
+        return accountRepository.findByEmail(bootstrapSuperAdminEmail).orElse(null);
     }
 
     @GetMapping

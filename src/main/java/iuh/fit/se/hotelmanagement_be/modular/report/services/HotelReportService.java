@@ -101,16 +101,31 @@ public class HotelReportService {
                 ? BigDecimal.ZERO
                 : cashFlow.getCashChangeReturned();
 
+        List<BookingDetail> roomRevenueDetails = bookingRepository.findRoomRevenueDetailsForPeriod(
+                hotelId,
+                start,
+                endExclusive,
+                List.of(BookingStatusType.CHECKED_IN, BookingStatusType.CHECKED_OUT)
+        );
         BigDecimal roomRevenue = calculateRoomRevenue(
-                bookingRepository.findRoomRevenueDetailsForPeriod(
-                        hotelId,
-                        start,
-                        endExclusive,
-                        List.of(BookingStatusType.CHECKED_IN, BookingStatusType.CHECKED_OUT)
-                ),
+                roomRevenueDetails,
                 startDate,
                 endDate.plusDays(1)
         );
+        BigDecimal earlyCheckInRevenue = calculateEarlyCheckInRevenue(
+                roomRevenueDetails,
+                startDate,
+                endDate.plusDays(1)
+        );
+        BigDecimal lateCheckOutRevenue = bookingRepository.sumLateCheckOutFeesForPeriod(
+                hotelId,
+                start,
+                endExclusive,
+                BookingStatusType.CHECKED_OUT
+        );
+        if (lateCheckOutRevenue == null) {
+            lateCheckOutRevenue = BigDecimal.ZERO;
+        }
 
         List<OrderRepository.DailyServiceRevenueProjection> revenueRows = new ArrayList<>();
         revenueRows.addAll(orderRepository.getDailyConfirmedServiceRevenue(hotelId, start, endExclusive));
@@ -238,6 +253,8 @@ public class HotelReportService {
                 cashChangeReturned,
                 cashReceived.subtract(cashRefunded).subtract(cashChangeReturned),
                 roomRevenue,
+                earlyCheckInRevenue,
+                lateCheckOutRevenue,
                 serviceRevenue,
                 serviceUsageCount,
                 dailyServiceRevenue,
@@ -272,6 +289,30 @@ public class HotelReportService {
             LocalDate revenueDate = checkInTime.toLocalDate();
             if (!revenueDate.isBefore(startDate) && revenueDate.isBefore(endExclusive)) {
                 revenue = revenue.add(BigDecimal.valueOf(detail.getRoomSubTotal()));
+            }
+        }
+        return revenue;
+    }
+
+    private BigDecimal calculateEarlyCheckInRevenue(
+            List<BookingDetail> details,
+            LocalDate startDate,
+            LocalDate endExclusive
+    ) {
+        BigDecimal revenue = BigDecimal.ZERO;
+        for (BookingDetail detail : details) {
+            LocalDateTime checkInTime = detail.getActualCheckInTime() != null
+                    ? detail.getActualCheckInTime()
+                    : detail.getCheckinTime();
+            if (checkInTime == null) {
+                continue;
+            }
+            LocalDate revenueDate = checkInTime.toLocalDate();
+            if (revenueDate.isBefore(startDate) || !revenueDate.isBefore(endExclusive)) {
+                continue;
+            }
+            if (detail.getEarlyCheckInFee() != null) {
+                revenue = revenue.add(detail.getEarlyCheckInFee());
             }
         }
         return revenue;

@@ -2,7 +2,10 @@ package iuh.fit.se.hotelmanagement_be.modular.booking.services.impl;
 
 import iuh.fit.se.hotelmanagement_be.exception.AppException;
 import iuh.fit.se.hotelmanagement_be.exception.ErrorCode;
+import iuh.fit.se.hotelmanagement_be.modular.auth.entities.Customer;
 import iuh.fit.se.hotelmanagement_be.modular.auth.entities.Employee;
+import iuh.fit.se.hotelmanagement_be.modular.auth.entities.enums.LoyaltyTier;
+import iuh.fit.se.hotelmanagement_be.modular.auth.repositories.CustomerRepository;
 import iuh.fit.se.hotelmanagement_be.modular.auth.repositories.EmployeeRepository;
 import iuh.fit.se.hotelmanagement_be.modular.auth.services.impl.EmailService;
 import iuh.fit.se.hotelmanagement_be.modular.auth.services.impl.EmailService.CheckoutInvoiceDetails;
@@ -68,6 +71,7 @@ import java.util.UUID;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class CheckInOutServiceImpl implements CheckInOutService {
     CheckInOutRepository checkInOutRepository;
+    CustomerRepository customerRepository;
     EmployeeRepository employeeRepository;
     RoomSeasonalRateRepository roomSeasonalRateRepository;
     BookingRepository bookingRepository;
@@ -568,6 +572,16 @@ public class CheckInOutServiceImpl implements CheckInOutService {
         }
 
         Booking saved = bookingRepository.save(booking);
+        Customer customer = saved.getCustomer();
+        if (allCheckedOut && customer != null) {
+            BigDecimal totalSpent = bookingRepository.sumCompletedBookingAmountsByCustomerId(
+                    customer.getId(),
+                    BookingStatus.COMPLETED);
+            double cumulativeSpend = totalSpent == null ? 0 : totalSpent.doubleValue();
+            customer.setTotalSpent(cumulativeSpend);
+            customer.setLoyaltyTier(LoyaltyTier.fromTotalSpent(cumulativeSpend));
+            customerRepository.save(customer);
+        }
         emitBookingStateUpdated(saved, "CHECKED_OUT");
         if (allCheckedOut) {
             sendCheckoutInvoiceAfterCommit(saved, order, now);

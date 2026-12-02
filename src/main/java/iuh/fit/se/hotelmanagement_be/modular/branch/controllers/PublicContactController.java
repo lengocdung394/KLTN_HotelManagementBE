@@ -6,6 +6,7 @@ import iuh.fit.se.hotelmanagement_be.modular.branch.entities.Hotel;
 import iuh.fit.se.hotelmanagement_be.modular.branch.repositories.HotelRepository;
 import iuh.fit.se.hotelmanagement_be.shared.dtos.ApiResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -18,11 +19,12 @@ import java.util.List;
 @RequestMapping("/contact/public")
 @RequiredArgsConstructor
 public class PublicContactController {
-    private static final String DEFAULT_SUPER_ADMIN_EMAIL = "lengocdung8019@gmail.com";
-
     private final EmailService emailService;
     private final AccountRepository accountRepository;
     private final HotelRepository hotelRepository;
+
+    @Value("${app.bootstrap.super-admin.email:}")
+    private String bootstrapSuperAdminEmail;
 
     public record ContactInquiryRequest(
             String name,
@@ -100,6 +102,6 @@ public class PublicContactController {
         if (superAdminEmails != null && !superAdminEmails.isEmpty()) {
             return superAdminEmails.get(0);
         }
-        return DEFAULT_SUPER_ADMIN_EMAIL;
+        return bootstrapSuperAdminEmail;
     }
 }

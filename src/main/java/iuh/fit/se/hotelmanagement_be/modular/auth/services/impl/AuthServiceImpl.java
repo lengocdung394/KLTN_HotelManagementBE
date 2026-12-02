@@ -4,6 +4,7 @@ import iuh.fit.se.hotelmanagement_be.exception.AppException;
 import iuh.fit.se.hotelmanagement_be.exception.ErrorCode;
 import iuh.fit.se.hotelmanagement_be.modular.auth.entities.Account;
 import iuh.fit.se.hotelmanagement_be.modular.auth.entities.Customer;
+import iuh.fit.se.hotelmanagement_be.modular.auth.entities.enums.LoyaltyTier;
 import iuh.fit.se.hotelmanagement_be.modular.auth.entities.OtpVerification;
 import iuh.fit.se.hotelmanagement_be.modular.auth.entities.PasswordResetToken;
 import iuh.fit.se.hotelmanagement_be.modular.auth.entities.Role;
@@ -17,6 +18,7 @@ import iuh.fit.se.hotelmanagement_be.modular.auth.responses.CustomerGetOneRespon
 import iuh.fit.se.hotelmanagement_be.modular.auth.responses.UserResponse;
 import iuh.fit.se.hotelmanagement_be.modular.auth.services.AuthService;
 import iuh.fit.se.hotelmanagement_be.modular.booking.entities.Booking;
+import iuh.fit.se.hotelmanagement_be.modular.booking.entities.enums.BookingStatus;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -199,6 +201,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private iuh.fit.se.hotelmanagement_be.modular.auth.responses.CustomerProfileResponse toCustomerProfileResponse(Customer customer) {
+        BigDecimal totalSpent = completedBookingSpend(customer);
         return iuh.fit.se.hotelmanagement_be.modular.auth.responses.CustomerProfileResponse.builder()
                 .id(customer.getId())
                 .accountId(customer.getAccount() != null ? customer.getAccount().getId() : null)
@@ -206,8 +209,8 @@ public class AuthServiceImpl implements AuthService {
                 .email(customer.getEmail())
                 .phone(customer.getPhone())
                 .cccd(customer.getCccd())
-                .loyaltyTier(customer.getLoyaltyTier())
-                .totalSpent(customer.getTotalSpent())
+                .loyaltyTier(LoyaltyTier.fromTotalSpent(totalSpent.doubleValue()))
+                .totalSpent(totalSpent.doubleValue())
                 .totalBookings(customer.getTotalBookings())
                 .build();
     }
@@ -437,15 +440,13 @@ public class AuthServiceImpl implements AuthService {
         if (bookings != null) {
             for (Booking booking : bookings) {
                 if (booking.getOrder() != null) {
-                    if (booking.getOrder().getTotalAmount() != null) {
-                        totalSpent = totalSpent.add(booking.getOrder().getTotalAmount());
-                    }
                     if (booking.getOrder().getRoomTotalAmount() != null) {
                         totalRoomAmount = totalRoomAmount.add(booking.getOrder().getRoomTotalAmount());
                     }
                 }
             }
         }
+        totalSpent = completedBookingSpend(customer);
 
         return CustomerGetOneResponse.builder()
                 .id(customer.getId())
@@ -454,12 +455,23 @@ public class AuthServiceImpl implements AuthService {
                 .email(customer.getEmail())
                 .cccd(customer.getCccd())
                 .registered(customer.isRegistered())
-                .loyaltyTier(customer.getLoyaltyTier())
+                .loyaltyTier(LoyaltyTier.fromTotalSpent(totalSpent.doubleValue()))
                 .totalSpent(totalSpent)
                 .totalRoomAmount(totalRoomAmount)
                 .totalBookings(totalBookings)
                 .cancelledBookings(cancelledBookings)
                 .latestBookingAt(latestBookingAt)
                 .build();
+    }
+
+    private BigDecimal completedBookingSpend(Customer customer) {
+        if (customer.getBookings() == null) {
+            return BigDecimal.ZERO;
+        }
+        return customer.getBookings().stream()
+                .filter(booking -> booking.getBookingStatus() == BookingStatus.COMPLETED)
+                .map(booking -> booking.getOrder() == null ? null : booking.getOrder().getTotalAmount())
+                .filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 }

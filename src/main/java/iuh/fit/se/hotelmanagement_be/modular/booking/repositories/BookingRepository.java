@@ -135,4 +135,16 @@ public interface BookingRepository extends JpaRepository<Booking, String> {
             @Param("phone") String phone,
             @Param("cccd") String cccd
     );
+
+    @Query("""
+            SELECT SUM(o.totalAmount)
+            FROM Booking b
+            JOIN b.order o
+            WHERE b.customer.id = :customerId
+              AND b.bookingStatus = :completedStatus
+            """)
+    BigDecimal sumCompletedBookingAmountsByCustomerId(
+            @Param("customerId") String customerId,
+            @Param("completedStatus") BookingStatus completedStatus
+    );
 }

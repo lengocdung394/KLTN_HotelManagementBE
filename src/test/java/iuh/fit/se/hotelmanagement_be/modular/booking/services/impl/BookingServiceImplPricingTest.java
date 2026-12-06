@@ -18,6 +18,7 @@ import iuh.fit.se.hotelmanagement_be.modular.branch.entities.Floor;
 import iuh.fit.se.hotelmanagement_be.modular.branch.entities.Hotel;
 import iuh.fit.se.hotelmanagement_be.modular.branch.repositories.BranchRoomPolicyRepository;
 import iuh.fit.se.hotelmanagement_be.modular.branch.repositories.HotelRepository;
+import iuh.fit.se.hotelmanagement_be.modular.closure.repositories.HotelClosureScheduleRepository;
 import iuh.fit.se.hotelmanagement_be.modular.payment.entities.Order;
 import iuh.fit.se.hotelmanagement_be.modular.payment.entities.enums.PaymentStatus;
 import iuh.fit.se.hotelmanagement_be.modular.promotion.entities.Promotion;
@@ -44,6 +45,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
@@ -67,6 +69,7 @@ class BookingServiceImplPricingTest {
     @Mock RoomSeasonalRateRepository roomSeasonalRateRepository;
     @Mock BookingDetailRepository bookingDetailRepository;
     @Mock BookingCancellationRepository bookingCancellationRepository;
+    @Mock HotelClosureScheduleRepository hotelClosureScheduleRepository;
     @Mock BookingSocketEmitter bookingSocketEmitter;
     @Mock PromotionUsageService promotionUsageService;
     @Mock EmailService emailService;
@@ -166,7 +169,7 @@ class BookingServiceImplPricingTest {
     void appliesSingleNightEventRateAndAddsRoomAmenities() {
         Long hotelId = 7L;
         String roomId = "ROOM-101";
-        LocalDate eventDate = LocalDate.of(2026, 11, 10);
+        LocalDate eventDate = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(10);
         Hotel hotel = org.mockito.Mockito.mock(Hotel.class);
         when(hotel.getId()).thenReturn(hotelId);
         Booking booking = Booking.builder().hotel(hotel).build();
@@ -183,6 +186,8 @@ class BookingServiceImplPricingTest {
         when(building.getHotel()).thenReturn(hotel);
         when(roomRepository.findByIdAndFloor_Building_Hotel_Id(roomId, hotelId)).thenReturn(Optional.of(room));
         when(roomRepository.findByIdWithLock(roomId)).thenReturn(Optional.of(room));
+        when(hotelClosureScheduleRepository.findBlockingSchedules(
+                hotelId, eventDate, eventDate.plusDays(1))).thenReturn(List.of());
         BranchRoomPolicy policy = org.mockito.Mockito.mock(BranchRoomPolicy.class);
         when(policy.getExtraAdultFee()).thenReturn(0.0);
         when(policy.getExtraChildFee()).thenReturn(0.0);

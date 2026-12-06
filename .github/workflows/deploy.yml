@@ -1,0 +1,155 @@
+name: Build and deploy production
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  test-backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: hotelmanagement_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hotelmanagement_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_NAME: hotelmanagement_test
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      JWT_SECRET: test-only-jwt-secret-key-at-least-32-bytes
+      REFUND_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      FRONTEND_URL: https://example.test
+    steps:
+      - name: Checkout backend
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Run backend tests
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon test
+
+  build-and-push:
+    if: github.event_name == 'push'
+    needs: test-backend
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout backend
+        uses: actions/checkout@v4
+
+      - name: Checkout AI service
+        run: |
+          GIT_TERMINAL_PROMPT=0 git clone --depth 1 --branch main \
+            https://github.com/tbozi/SenViet_AI_Service.git ai-service
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      - name: Build and push backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ secrets.DOCKER_USERNAME }}/hotelmanagement-be:latest
+            ${{ secrets.DOCKER_USERNAME }}/hotelmanagement-be:${{ github.sha }}
+
+      - name: Build and push AI service image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./ai-service
+          push: true
+          tags: |
+            ${{ secrets.DOCKER_USERNAME }}/senviet-ai-service:latest
+            ${{ secrets.DOCKER_USERNAME }}/senviet-ai-service:${{ github.sha }}
+
+  deploy:
+    if: github.event_name == 'push'
+    needs: build-and-push
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout backend
+        uses: actions/checkout@v4
+
+      - name: Configure SSH
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          : "${EC2_HOST:?Missing EC2_HOST secret}"
+          : "${EC2_USER:?Missing EC2_USER secret}"
+          : "${EC2_SSH_KEY:?Missing EC2_SSH_KEY secret}"
+          : "${EC2_KNOWN_HOSTS:?Missing EC2_KNOWN_HOSTS secret}"
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$EC2_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Copy production compose file
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+        run: |
+          set -euo pipefail
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes \
+            "$EC2_USER@$EC2_HOST" 'mkdir -p ~/senviet'
+          cat docker-compose.prod.yml | ssh -i ~/.ssh/deploy_key \
+            -o IdentitiesOnly=yes "$EC2_USER@$EC2_HOST" \
+            'cat > ~/senviet/docker-compose.prod.yml'
+
+      - name: Pull images and restart services
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$DOCKER_USERNAME" =~ ^[a-zA-Z0-9_.-]+$ ]]; then
+            echo "DOCKER_USERNAME contains unsupported characters" >&2
+            exit 1
+          fi
+          REMOTE="$EC2_USER@$EC2_HOST"
+          printf '%s' "$DOCKER_PASSWORD" | ssh -i ~/.ssh/deploy_key \
+            -o IdentitiesOnly=yes "$REMOTE" \
+            "cd ~/senviet && docker login --username '$DOCKER_USERNAME' --password-stdin"
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$REMOTE" \
+            "cd ~/senviet && test -f .env && IMAGE_TAG=$IMAGE_TAG docker compose --env-file .env -f docker-compose.prod.yml pull && IMAGE_TAG=$IMAGE_TAG docker compose --env-file .env -f docker-compose.prod.yml up -d --remove-orphans"

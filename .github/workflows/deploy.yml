@@ -37,6 +37,8 @@ jobs:
       JWT_SECRET: test-only-jwt-secret-key-at-least-32-bytes
       REFUND_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
       FRONTEND_URL: https://example.test
+      BOOTSTRAP_SUPER_ADMIN_EMAIL: ci-admin@example.test
+      BOOTSTRAP_SUPER_ADMIN_PASSWORD: test-only-bootstrap-password
     steps:
       - name: Checkout backend
         uses: actions/checkout@v4

@@ -29,8 +29,6 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
@@ -91,10 +89,10 @@ public class HousekeepingTaskService {
                 .filter(candidate -> candidate.getHotel() != null && hotelId.equals(candidate.getHotel().getId()))
                 .filter(candidate -> isHousekeeping(candidate.getPosition()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Chọn nhân viên buồng phòng đang thuộc chi nhánh."));
-        if (!isAssignedToHousekeepingShift(employee.getId(), hotelId, task.getCreatedAt())) {
+        if (!isScheduledForHousekeeping(employee.getId(), hotelId, task.getCreatedAt())) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Chỉ phân công được nhân viên buồng phòng đang trong ca tại thời điểm checkout."
+                    "Chỉ phân công được nhân viên buồng phòng đã được xếp lịch trong ngày checkout."
             );
         }
 
@@ -270,7 +268,7 @@ public class HousekeepingTaskService {
         return value.contains("buồng") || value.contains("buong") || value.contains("housekeeping") || value.contains("housekeeper");
     }
 
-    private boolean isAssignedToHousekeepingShift(
+    private boolean isScheduledForHousekeeping(
             String employeeId,
             Long hotelId,
             LocalDateTime checkoutTime
@@ -281,27 +279,12 @@ public class HousekeepingTaskService {
         if (checkoutTime.toLocalTime().isBefore(LocalTime.of(6, 0))) {
             workDate = workDate.minusDays(1);
         }
-        LocalTime checkoutLocalTime = checkoutTime.toLocalTime();
-
         return shiftAssignmentRepository.findByHotelIdAndWorkDate(hotelId, workDate).stream()
                 .filter(assignment -> assignment.getEmployee() != null
                         && employeeId.equals(assignment.getEmployee().getId()))
                 .filter(assignment -> "SCHEDULED".equalsIgnoreCase(assignment.getStatus()))
                 .filter(assignment -> isHousekeeping(assignment.getRole()))
-                .anyMatch(assignment -> shiftContains(assignment.getShiftTime(), checkoutLocalTime));
-    }
-
-    private boolean shiftContains(String shiftTime, LocalTime time) {
-        if (shiftTime == null) return false;
-
-        Matcher matcher = Pattern.compile("(\\d{1,2}):(\\d{2})").matcher(shiftTime);
-        if (!matcher.find()) return false;
-        LocalTime start = LocalTime.of(Integer.parseInt(matcher.group(1)), Integer.parseInt(matcher.group(2)));
-        if (!matcher.find()) return false;
-        LocalTime end = LocalTime.of(Integer.parseInt(matcher.group(1)), Integer.parseInt(matcher.group(2)));
-
-        return start.isBefore(end)
-                ? !time.isBefore(start) && time.isBefore(end)
-                : !time.isBefore(start) || time.isBefore(end);
+                .findAny()
+                .isPresent();
     }
 }

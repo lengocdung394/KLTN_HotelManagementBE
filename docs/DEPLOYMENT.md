@@ -1,11 +1,10 @@
 # Production deployment
 
-The workflow in `.github/workflows/deploy.yml` runs backend tests on pull requests to `main`. A successful push to `main` builds and pushes both images to Docker Hub, then deploys them to EC2.
+The workflow in `.github/workflows/deploy.yml` runs backend tests on pull requests to `main`. A successful push to `main` builds and pushes the Backend image to Docker Hub, then deploys it to EC2.
 
-The Docker Hub repositories must exist before the first push:
+The Docker Hub repository must exist before the first push:
 
 - `<DOCKER_USERNAME>/hotelmanagement-be`
-- `<DOCKER_USERNAME>/senviet-ai-service`
 
 Create these GitHub Actions secrets in the Backend repository:
 
@@ -34,9 +33,8 @@ DB_PASSWORD=your-database-password
 JWT_SECRET=your-long-random-jwt-secret
 REFUND_ENCRYPTION_KEY=your-base64-encoded-32-byte-key
 FRONTEND_URL=https://your-frontend-domain
-GEMINI_API_KEY=your-gemini-api-key
 ```
 
-Generate `REFUND_ENCRYPTION_KEY` as a Base64-encoded 32-byte key and keep it stable; changing it makes previously encrypted refund bank details unreadable. The PostgreSQL database is external to Compose and must be reachable from EC2. The AI service uses `DB_USERNAME` as its database user. Add any other application settings needed by your enabled integrations to this file.
+Generate `REFUND_ENCRYPTION_KEY` as a Base64-encoded 32-byte key and keep it stable; changing it makes previously encrypted refund bank details unreadable. The PostgreSQL database is external to Compose and must be reachable from EC2. Add any other application settings needed by your enabled integrations to this file.
 
-The workflow deploys commit-specific image tags and also updates `latest`. Compose publishes backend ports `8081` and `8085`, and AI port `8000`; allow only the required inbound traffic in the EC2 security group. The two containers are capped at 768 MiB each (1.5 GiB total) and 1.0/0.5 CPU respectively.
+The workflow deploys commit-specific image tags and also updates `latest`. Compose publishes backend ports `8081` and `8085`; allow only the required inbound traffic in the EC2 security group. The Backend container is capped at 768 MiB and 1 CPU.

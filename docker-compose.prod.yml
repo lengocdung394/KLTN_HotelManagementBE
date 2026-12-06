@@ -18,28 +18,3 @@ services:
       - "8085:8085"
     cpus: 1.0
     mem_limit: 768m
-
-  ai-service:
-    image: ${DOCKER_USERNAME:?Set DOCKER_USERNAME in .env}/senviet-ai-service:${IMAGE_TAG:-latest}
-    restart: unless-stopped
-    env_file:
-      - .env
-    environment:
-      HOST: 0.0.0.0
-      PORT: 8000
-      DB_HOST: ${DB_HOST:?Set DB_HOST in .env}
-      DB_PORT: ${DB_PORT:-5432}
-      DB_NAME: ${DB_NAME:?Set DB_NAME in .env}
-      DB_USER: ${DB_USERNAME:?Set DB_USERNAME in .env}
-      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
-      GEMINI_API_KEY: ${GEMINI_API_KEY:?Set GEMINI_API_KEY in .env}
-      CHROMA_PERSIST_DIR: /app/chroma_data
-    ports:
-      - "8000:8000"
-    volumes:
-      - ai_chroma_data:/app/chroma_data
-    cpus: 0.5
-    mem_limit: 768m
-
-volumes:
-  ai_chroma_data:

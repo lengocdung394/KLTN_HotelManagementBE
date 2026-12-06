@@ -166,6 +166,51 @@ public class SocketIOConfig {
             data.put("isBranchOnline", isBranchOnline);
             data.put("isRead", false);
             client.sendEvent("customer_staff_chat_ack", data);
+
+            // Lưu và gửi tin nhắn tự động từ Hệ thống Lễ tân vào PostgreSQL (để không bị mất khi F5/tải lại lịch sử)
+            try {
+                String cId = data.get("customerId") != null ? data.get("customerId").toString() : null;
+                if (cId != null && !cId.isBlank()) {
+                    var history = liveChatService.getMessagesByCustomerId(cId, hotelId);
+                    java.time.LocalDateTime cutoff = java.time.LocalDateTime.now().minusMinutes(10);
+                    boolean recentlyAutoReplied = history != null && history.stream().anyMatch(m ->
+                            "Hệ thống Lễ tân Sen Việt".equals(m.getSenderName())
+                                    && m.getCreatedAt() != null
+                                    && m.getCreatedAt().isAfter(cutoff)
+                    );
+                    if (!recentlyAutoReplied) {
+                        String displayBranch = (branchName != null && !branchName.isBlank())
+                                ? branchName
+                                : "Tổng đài CSKH Toàn hệ thống Sen Việt";
+                        String autoReplyText = isBranchOnline
+                                ? "Dạ Bộ phận Lễ tân & Chăm sóc khách hàng (" + displayBranch + ") đã tiếp nhận và kết nối với anh/chị qua Socket.IO thời gian thực. Nhân viên trực ca đang xử lý và sẽ phản hồi trực tiếp ngay tại đây ạ!"
+                                : "Dạ hiện tại chi nhánh " + displayBranch + " đang ngoài giờ trực tuyến / nhân viên vắng mặt. Tin nhắn của anh/chị đã được ghi nhận vào hệ thống (Chưa đọc) và nhân viên trực ca sẽ phản hồi ngay khi online ạ!";
+                        String autoMsgId = "auto_" + System.currentTimeMillis();
+                        liveChatService.saveStaffMessage(
+                                cId,
+                                "SYSTEM_AUTO",
+                                "Hệ thống Lễ tân Sen Việt",
+                                hotelId,
+                                displayBranch,
+                                autoReplyText,
+                                autoMsgId
+                        );
+                        java.util.Map<String, Object> autoPayload = new java.util.HashMap<>();
+                        autoPayload.put("msgId", autoMsgId);
+                        autoPayload.put("customerId", cId);
+                        autoPayload.put("hotelId", hotelId);
+                        autoPayload.put("branchName", displayBranch);
+                        autoPayload.put("staffName", "Hệ thống Lễ tân Sen Việt");
+                        autoPayload.put("message", autoReplyText);
+                        autoPayload.put("isAutoReply", true);
+                        autoPayload.put("timestamp", java.time.Instant.now().toString());
+                        client.sendEvent("staff_chat_reply", autoPayload);
+                        server.getRoomOperations("user_" + cId).sendEvent("staff_chat_reply", autoPayload);
+                    }
+                }
+            } catch (Exception autoErr) {
+                log.error("Lỗi khi lưu/gửi tin nhắn tự động lễ tân: ", autoErr);
+            }
         });
 
         // Kiểm tra trạng thái trực tuyến (online/offline) của chi nhánh hoặc Tổng đài Super Admin

@@ -10,6 +10,7 @@ import iuh.fit.se.hotelmanagement_be.modular.booking.repositories.BookingCancell
 import iuh.fit.se.hotelmanagement_be.modular.booking.repositories.BookingDetailRepository;
 import iuh.fit.se.hotelmanagement_be.modular.booking.repositories.BookingRepository;
 import iuh.fit.se.hotelmanagement_be.modular.booking.requests.BookingDetailCreateRequest;
+import iuh.fit.se.hotelmanagement_be.modular.booking.responses.BookingResponse;
 import iuh.fit.se.hotelmanagement_be.modular.booking.responses.ExtraFeeBreakdownResponse;
 import iuh.fit.se.hotelmanagement_be.modular.branch.entities.BranchRoomPolicy;
 import iuh.fit.se.hotelmanagement_be.modular.branch.entities.Building;
@@ -17,6 +18,12 @@ import iuh.fit.se.hotelmanagement_be.modular.branch.entities.Floor;
 import iuh.fit.se.hotelmanagement_be.modular.branch.entities.Hotel;
 import iuh.fit.se.hotelmanagement_be.modular.branch.repositories.BranchRoomPolicyRepository;
 import iuh.fit.se.hotelmanagement_be.modular.branch.repositories.HotelRepository;
+import iuh.fit.se.hotelmanagement_be.modular.payment.entities.Order;
+import iuh.fit.se.hotelmanagement_be.modular.payment.entities.enums.PaymentStatus;
+import iuh.fit.se.hotelmanagement_be.modular.promotion.entities.Promotion;
+import iuh.fit.se.hotelmanagement_be.modular.promotion.enums.PromotionStatus;
+import iuh.fit.se.hotelmanagement_be.modular.booking.entities.enums.BookingStatus;
+import iuh.fit.se.hotelmanagement_be.exception.AppException;
 import iuh.fit.se.hotelmanagement_be.modular.payment.repositories.PaymentRepository;
 import iuh.fit.se.hotelmanagement_be.modular.promotion.repositories.CustomerPromotionRepository;
 import iuh.fit.se.hotelmanagement_be.modular.promotion.repositories.PromotionRepository;
@@ -41,6 +48,8 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -65,6 +74,93 @@ class BookingServiceImplPricingTest {
     @Mock PaymentRepository paymentRepository;
 
     @InjectMocks BookingServiceImpl bookingService;
+
+    @Test
+    void includesHotelNameInBookingResponse() {
+        Hotel hotel = Hotel.builder()
+                .id(7L)
+                .name("Sen Việt Sài Gòn")
+                .build();
+        Order order = Order.builder()
+                .id("ORDER-1")
+                .build();
+        Booking booking = Booking.builder()
+                .hotel(hotel)
+                .order(order)
+                .build();
+
+        BookingResponse response = bookingService.toBookingResponse(booking);
+
+        assertEquals("Sen Việt Sài Gòn", response.getHotelName());
+    }
+
+    @Test
+    void signupVoucherRequiresBookingTotalAboveOneHundredThousand() {
+        Promotion welcome = Promotion.builder()
+                .code(Promotion.SIGNUP_WELCOME_CODE)
+                .status(PromotionStatus.ACTIVE)
+                .startDate(LocalDateTime.now().minusDays(1))
+                .endDate(LocalDateTime.now().plusDays(1))
+                .minBookingValue(new BigDecimal("100000"))
+                .build();
+
+        assertThrows(
+                AppException.class,
+                () -> bookingService.validatePromotionRules(
+                        welcome,
+                        new BigDecimal("100000"),
+                        LocalDateTime.now(),
+                        new BigDecimal("100000"),
+                        BigDecimal.ZERO));
+        assertThrows(
+                AppException.class,
+                () -> bookingService.validatePromotionRulesPromotionOld(
+                        welcome,
+                        new BigDecimal("100000"),
+                        LocalDateTime.now(),
+                        new BigDecimal("100000"),
+                        BigDecimal.ZERO));
+        assertDoesNotThrow(
+                () -> bookingService.validatePromotionRules(
+                        welcome,
+                        new BigDecimal("100000.01"),
+                        LocalDateTime.now(),
+                        new BigDecimal("100000.01"),
+                        BigDecimal.ZERO));
+
+        Promotion regularPromotion = Promotion.builder()
+                .code("REGULAR")
+                .status(PromotionStatus.ACTIVE)
+                .startDate(LocalDateTime.now().minusDays(1))
+                .endDate(LocalDateTime.now().plusDays(1))
+                .minBookingValue(new BigDecimal("100000"))
+                .build();
+        assertDoesNotThrow(
+                () -> bookingService.validatePromotionRules(
+                        regularPromotion,
+                        new BigDecimal("100000"),
+                        LocalDateTime.now(),
+                        new BigDecimal("100000"),
+                        BigDecimal.ZERO));
+    }
+
+    @Test
+    void confirmsBookingWithZeroBalanceWithoutPaymentTransaction() {
+        Booking booking = Booking.builder().build();
+        Order order = Order.builder()
+                .totalAmount(BigDecimal.ZERO)
+                .paidAmount(BigDecimal.ZERO)
+                .remainingAmount(BigDecimal.ZERO)
+                .build();
+
+        bookingService.confirmZeroBalanceBooking(booking, order);
+
+        assertEquals(BookingStatus.CONFIRMED, booking.getBookingStatus());
+        assertEquals("VOUCHER", booking.getPaymentMethod());
+        assertEquals(PaymentStatus.PAID, order.getPaymentStatus());
+        assertEquals(0, BigDecimal.ZERO.compareTo(order.getPaidAmount()));
+        assertEquals(0, BigDecimal.ZERO.compareTo(order.getRemainingAmount()));
+    }
 
     @Test
     void appliesSingleNightEventRateAndAddsRoomAmenities() {

@@ -30,6 +30,8 @@ import java.util.List;
 })
 public class Promotion {
 
+    public static final String SIGNUP_WELCOME_CODE = "WELCOME100";
+
     @Id
     String id;
 

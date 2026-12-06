@@ -34,6 +34,7 @@ import iuh.fit.se.hotelmanagement_be.modular.branch.repositories.HotelRepository
 import iuh.fit.se.hotelmanagement_be.modular.payment.entities.Order;
 import iuh.fit.se.hotelmanagement_be.modular.payment.entities.enums.CashFlowType;
 import iuh.fit.se.hotelmanagement_be.modular.payment.entities.enums.OrderStatusType;
+import iuh.fit.se.hotelmanagement_be.modular.payment.entities.enums.PaymentStatus;
 import iuh.fit.se.hotelmanagement_be.modular.payment.repositories.PaymentRepository;
 import iuh.fit.se.hotelmanagement_be.modular.promotion.entities.CustomerPromotion;
 import iuh.fit.se.hotelmanagement_be.modular.promotion.entities.Promotion;
@@ -131,6 +132,7 @@ public class BookingServiceImpl implements BookingService {
         // 3. TÃ­nh toÃ¡n vÃ  táº¡o Order
         Order order = calculateAndBuildOrder(customer.getId(), request, booking.getBookingDetails(), booking);
         booking.setOrder(order);
+        confirmZeroBalanceBooking(booking, order);
 
         // DÃ¹ng biáº¿n hasPromotion Ä‘Ã£ lÆ°u tá»« Ä‘áº§u, cháº¯c cháº¯n sáº½ khÃ´ng bá»‹ null oan uá»•ng
         booking.setApplyAt(hasPromotion ? LocalDateTime.now() : null);
@@ -155,7 +157,11 @@ public class BookingServiceImpl implements BookingService {
         // ÄÆ¡n ONLINE Ä‘ang PENDING chá» thanh toÃ¡n sáº½ chá»‰ báº¯n thÃ´ng bÃ¡o sau khi PayOS/ngÃ¢n hÃ ng xÃ¡c nháº­n thanh toÃ¡n thÃ nh cÃ´ng
         // Luôn gửi thông báo "Đặt phòng thành công" cho khách hàng (tách biệt với thông báo "Thanh toán thành công")
         boolean isCashBooking = "CASH".equalsIgnoreCase(savedBooking.getPaymentMethod());
-        String customerBookingDesc = isCashBooking
+        boolean isZeroBalanceBooking = savedBooking.getOrder().getTotalAmount().compareTo(BigDecimal.ZERO) == 0;
+        String customerBookingDesc = isZeroBalanceBooking
+                ? "Mã booking: #" + savedBooking.getId()
+                        + " | Hóa đơn được voucher thanh toán đủ, không cần thanh toán thêm."
+                : isCashBooking
                 ? "Mã booking: #" + savedBooking.getId()
                         + " | Tổng tiền: " + savedBooking.getOrder().getTotalAmount() + "đ"
                         + " | Hình thức: Tiền mặt tại lễ tân (đã giữ chỗ)."
@@ -519,7 +525,8 @@ public class BookingServiceImpl implements BookingService {
         Order order = booking.getOrder();
         return BookingResponse
                 .builder()
-                .hotelId(booking.getHotel().getId()).orderId(order.getId()).bookingId(booking.getId())
+                .hotelId(booking.getHotel().getId()).hotelName(booking.getHotel().getName())
+                .orderId(order.getId()).bookingId(booking.getId())
                 .customerId(booking.getCustomer() != null ? booking.getCustomer().getId() : null)
                 .customerName(booking.getCustomer() != null ? booking.getCustomer().getFullName() : null)
                 .bookingStatus(booking.getBookingStatus())
@@ -931,7 +938,7 @@ public class BookingServiceImpl implements BookingService {
         }
 
         // Kiá»ƒm tra ngÆ°á»¡ng tá»•ng Ä‘Æ¡n tá»‘i thiá»ƒu
-        if (promotion.getMinBookingValue() != null && currentTotalAmount.compareTo(promotion.getMinBookingValue()) < 0) {
+        if (isBelowMinimumBookingValue(promotion, currentTotalAmount)) {
             throw new AppException(ErrorCode.PROMOTION_MIN_ORDER_NOT_MET);
         }
 
@@ -949,7 +956,7 @@ public class BookingServiceImpl implements BookingService {
 
     public void validatePromotionRulesPromotionOld(Promotion promotion, BigDecimal currentTotalAmount, LocalDateTime now, BigDecimal roomTotal, BigDecimal serviceTotal) {
         // A promotion already reserved by this booking keeps working after expiry or quota exhaustion.
-        if (promotion.getMinBookingValue() != null && currentTotalAmount.compareTo(promotion.getMinBookingValue()) < 0) {
+        if (isBelowMinimumBookingValue(promotion, currentTotalAmount)) {
             throw new AppException(ErrorCode.PROMOTION_MIN_ORDER_NOT_MET);
         }
 
@@ -962,6 +969,25 @@ public class BookingServiceImpl implements BookingService {
         if (promotion.getMinServiceValue() != null && serviceTotal.compareTo(promotion.getMinServiceValue()) < 0) {
             throw new AppException(ErrorCode.PROMOTION_MIN_SERVICE_NOT_MET);
         }
+    }
+
+    private static boolean isBelowMinimumBookingValue(Promotion promotion, BigDecimal currentTotalAmount) {
+        if (promotion.getMinBookingValue() == null) {
+            return false;
+        }
+        int comparison = currentTotalAmount.compareTo(promotion.getMinBookingValue());
+        return comparison < 0
+                || (Promotion.SIGNUP_WELCOME_CODE.equalsIgnoreCase(promotion.getCode()) && comparison == 0);
+    }
+
+    void confirmZeroBalanceBooking(Booking booking, Order order) {
+        if (order.getTotalAmount().compareTo(BigDecimal.ZERO) != 0) {
+            return;
+        }
+        booking.setBookingStatus(BookingStatus.CONFIRMED);
+        booking.setPaymentMethod("VOUCHER");
+        order.setPaymentStatus(PaymentStatus.PAID);
+        order.setRemainingAmount(BigDecimal.ZERO);
     }
 
     @Override

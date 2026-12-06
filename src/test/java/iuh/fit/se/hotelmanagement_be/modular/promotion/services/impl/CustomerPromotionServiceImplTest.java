@@ -4,6 +4,7 @@ import iuh.fit.se.hotelmanagement_be.exception.AppException;
 import iuh.fit.se.hotelmanagement_be.modular.auth.entities.Account;
 import iuh.fit.se.hotelmanagement_be.modular.auth.entities.Customer;
 import iuh.fit.se.hotelmanagement_be.modular.promotion.entities.Promotion;
+import iuh.fit.se.hotelmanagement_be.modular.promotion.entities.CustomerPromotion;
 import iuh.fit.se.hotelmanagement_be.modular.promotion.enums.PromotionStatus;
 import iuh.fit.se.hotelmanagement_be.modular.promotion.repositories.CustomerPromotionRepository;
 import iuh.fit.se.hotelmanagement_be.modular.promotion.repositories.PromotionRepository;
@@ -22,6 +23,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class CustomerPromotionServiceImplTest {
@@ -72,6 +75,60 @@ class CustomerPromotionServiceImplTest {
 
         setAuthenticatedCustomer("CUS-2");
         assertThrows(AppException.class, () -> service.claimPromotion(request));
+    }
+
+    @Test
+    void automaticallyGrantsWelcomeVoucherOnceToNewCustomer() {
+        LocalDateTime now = LocalDateTime.now();
+        Promotion promotion = Promotion.builder()
+                .id("WELCOME-1")
+                .code(Promotion.SIGNUP_WELCOME_CODE)
+                .status(PromotionStatus.ACTIVE)
+                .startDate(now.minusDays(1))
+                .endDate(now.plusDays(1))
+                .claimedCount(0)
+                .build();
+        Customer customer = Customer.builder().id("CUS-1").build();
+        when(promotionRepository.findByCodeAndDeletedFalse(Promotion.SIGNUP_WELCOME_CODE))
+                .thenReturn(Optional.of(promotion));
+        when(promotionRepository.findByIdAndDeletedFalseForUpdate(promotion.getId()))
+                .thenReturn(Optional.of(promotion));
+        when(customerPromotionRepository.existsByCustomerIdAndPromotionId(customer.getId(), promotion.getId()))
+                .thenReturn(false);
+
+        service.grantSignupWelcomePromotion(customer);
+
+        assertEquals(1, promotion.getClaimedCount());
+        verify(promotionRepository).save(promotion);
+        verify(customerPromotionRepository).save(org.mockito.ArgumentMatchers.argThat(voucher ->
+                voucher.getCustomer() == customer
+                        && voucher.getPromotion() == promotion
+                        && !voucher.isUsed()));
+    }
+
+    @Test
+    void doesNotGrantWelcomeVoucherTwiceToSameCustomer() {
+        LocalDateTime now = LocalDateTime.now();
+        Promotion promotion = Promotion.builder()
+                .id("WELCOME-1")
+                .code(Promotion.SIGNUP_WELCOME_CODE)
+                .status(PromotionStatus.ACTIVE)
+                .startDate(now.minusDays(1))
+                .endDate(now.plusDays(1))
+                .claimedCount(1)
+                .build();
+        Customer customer = Customer.builder().id("CUS-1").build();
+        when(promotionRepository.findByCodeAndDeletedFalse(Promotion.SIGNUP_WELCOME_CODE))
+                .thenReturn(Optional.of(promotion));
+        when(promotionRepository.findByIdAndDeletedFalseForUpdate(promotion.getId()))
+                .thenReturn(Optional.of(promotion));
+        when(customerPromotionRepository.existsByCustomerIdAndPromotionId(customer.getId(), promotion.getId()))
+                .thenReturn(true);
+
+        service.grantSignupWelcomePromotion(customer);
+
+        assertEquals(1, promotion.getClaimedCount());
+        verify(customerPromotionRepository, never()).save(org.mockito.ArgumentMatchers.any(CustomerPromotion.class));
     }
 
     private static void setAuthenticatedCustomer(String customerId) {

@@ -40,12 +40,26 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       GEMINI_API_KEY: ${GEMINI_API_KEY:?Set GEMINI_API_KEY in .env}
       CHROMA_PERSIST_DIR: /app/chroma_data
-    ports:
-      - "8000:8000"
     volumes:
       - ai_chroma_data:/app/chroma_data
     cpus: 0.5
     mem_limit: 640m
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    profiles:
+      - tunnel
+    depends_on:
+      - ai-service
+    command:
+      - tunnel
+      - --no-autoupdate
+      - run
+      - --token
+      - ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    cpus: 0.1
+    mem_limit: 96m
 
   db:
     image: postgres:16-alpine

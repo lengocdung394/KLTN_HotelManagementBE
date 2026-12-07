@@ -525,8 +525,10 @@ public class BookingServiceImpl implements BookingService {
         Order order = booking.getOrder();
         return BookingResponse
                 .builder()
-                .hotelId(booking.getHotel().getId()).hotelName(booking.getHotel().getName())
-                .orderId(order.getId()).bookingId(booking.getId())
+                .hotelId(booking.getHotel() != null ? booking.getHotel().getId() : null)
+                .hotelName(booking.getHotel() != null ? booking.getHotel().getName() : null)
+                .orderId(order != null ? order.getId() : null)
+                .bookingId(booking.getId())
                 .customerId(booking.getCustomer() != null ? booking.getCustomer().getId() : null)
                 .customerName(booking.getCustomer() != null ? booking.getCustomer().getFullName() : null)
                 .bookingStatus(booking.getBookingStatus())
@@ -537,7 +539,7 @@ public class BookingServiceImpl implements BookingService {
                 .customerPromotionId(booking.getCustomerPromotion() != null ? booking.getCustomerPromotion().getId() : null)
                 .promotionId(booking.getPromotion() != null ? booking.getPromotion().getId() : null)
 
-                .surchargeTotalAmount(order.getSurchargeTotalAmount())
+                .surchargeTotalAmount(order != null ? order.getSurchargeTotalAmount() : null)
 
                 .roomTotal(order != null ? order.getRoomTotalAmount() : null).serviceTotal(order != null ? order.getServiceTotalAmount() : null)
 
@@ -1279,17 +1281,21 @@ public class BookingServiceImpl implements BookingService {
         if (account == null) {
             return List.of();
         }
+        iuh.fit.se.hotelmanagement_be.modular.auth.entities.Account resolvedAccount = (account.getId() != null)
+                ? accountRepository.findById(account.getId()).orElse(account)
+                : account;
         String customerId = null;
-        String email = account.getEmail();
+        String email = resolvedAccount.getEmail();
         String phone = null;
         String cccd = null;
-        Customer resolvedCustomer = account.getCustomer();
+        Customer resolvedCustomer = customerRepository.findFirstByAccount(resolvedAccount).orElse(null);
         if (resolvedCustomer == null) {
-            java.util.Optional<Customer> opt = customerRepository.findFirstByAccount(account);
-            if (opt.isEmpty() && email != null && !email.isBlank()) {
-                opt = customerRepository.findFirstByEmail(email.trim());
-            }
-            resolvedCustomer = opt.orElse(null);
+            try {
+                resolvedCustomer = resolvedAccount.getCustomer();
+            } catch (RuntimeException ignored) {}
+        }
+        if (resolvedCustomer == null && email != null && !email.isBlank()) {
+            resolvedCustomer = customerRepository.findFirstByEmail(email.trim()).orElse(null);
         }
         if (resolvedCustomer != null) {
             customerId = resolvedCustomer.getId();

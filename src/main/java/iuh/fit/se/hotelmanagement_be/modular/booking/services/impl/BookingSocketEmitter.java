@@ -150,12 +150,31 @@ public class BookingSocketEmitter {
         );
 
         String roomName = "hotel_" + hotelId;
+        String customerId = customer != null ? customer.getId() : null;
+        String accountId = (customer != null && customer.getAccount() != null) ? customer.getAccount().getId() : null;
+        Map<String, Object> customerBookingPayload = Map.of(
+                "bookingId", booking.getId(),
+                "bookingStatus", booking.getBookingStatus() != null ? booking.getBookingStatus().name() : "CONFIRMED",
+                "hotelId", hotelId
+        );
         Runnable emit = () -> {
             try {
                 socketIOServer.getRoomOperations(roomName)
                         .sendEvent("new_booking_notification", bookingData);
                 socketIOServer.getRoomOperations("super_admin_accounts")
                         .sendEvent("new_booking_notification", Map.of("hotelId", hotelId, "data", bookingData));
+                if (customerId != null) {
+                    socketIOServer.getRoomOperations("user_" + customerId)
+                            .sendEvent("customer_booking_updated", customerBookingPayload);
+                    socketIOServer.getRoomOperations(customerId)
+                            .sendEvent("customer_booking_updated", customerBookingPayload);
+                }
+                if (accountId != null) {
+                    socketIOServer.getRoomOperations("user_" + accountId)
+                            .sendEvent("customer_booking_updated", customerBookingPayload);
+                    socketIOServer.getRoomOperations(accountId)
+                            .sendEvent("customer_booking_updated", customerBookingPayload);
+                }
                 log.info("Đã gửi thông báo booking mới tới room {} và super_admin_accounts", roomName);
             } catch (RuntimeException exception) {
                 log.error("Không thể gửi thông báo booking mới {} tới chi nhánh {}", booking.getId(), hotelId, exception);
@@ -387,6 +406,9 @@ public class BookingSocketEmitter {
             log.info("👤 [Booking Socket] Đã gửi trạng thái tới user room: {}", roomName);
 
             if (customer.getAccount() != null && customer.getAccount().getId() != null) {
+                String accId = customer.getAccount().getId();
+                socketIOServer.getRoomOperations("user_" + accId).sendEvent("customer_booking_updated", booking);
+                socketIOServer.getRoomOperations(accId).sendEvent("customer_booking_updated", booking);
                 Long hotelId = booking.getHotel() == null ? null : booking.getHotel().getId();
                 Notification notification = notificationService.createAndPublishToCustomer(
                         customer.getAccount().getId(),

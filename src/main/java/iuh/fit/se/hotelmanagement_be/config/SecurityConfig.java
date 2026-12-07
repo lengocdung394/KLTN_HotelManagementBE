@@ -110,7 +110,9 @@ public class SecurityConfig {
                 "http://localhost:8082",
                 "http://localhost:8083",
                 "http://localhost:5173",
-                "http://localhost:3000"
+                "http://localhost:3000",
+                "https://kltn-hotel-management-fe.vercel.app",
+                "https://sen-viet-customer-fe.vercel.app"
         ));
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));

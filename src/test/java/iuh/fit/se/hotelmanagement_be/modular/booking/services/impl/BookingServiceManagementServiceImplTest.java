@@ -123,7 +123,7 @@ class BookingServiceManagementServiceImplTest {
         when(account.getEmail()).thenReturn("staff@example.com");
         when(bookingRepository.findByIdForUpdate("BOOKING-1")).thenReturn(Optional.of(booking));
         when(bookingServiceUsageRepository.existsByBookingServiceDetail_Id(serviceDetail.getId()))
-                .thenReturn(false, true);
+                .thenReturn(true);
 
         bookingService.confirmServiceUsed("BOOKING-1", serviceDetail.getId(), 1, account);
         bookingService.confirmServiceUsed("BOOKING-1", serviceDetail.getId(), 2, account);

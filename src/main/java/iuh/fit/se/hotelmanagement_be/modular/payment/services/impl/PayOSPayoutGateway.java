@@ -15,9 +15,9 @@ public class PayOSPayoutGateway {
     private final PayOS payOS;
 
     public PayOSPayoutGateway(
-            @Value("${CLIENT_ID_CHI:}") String clientId,
-            @Value("${API_KEY_CHI:}") String apiKey,
-            @Value("${CHECKSUM_KEY_CHI:}") String checksumKey) {
+            @Value("${payos.client-id-chi}") String clientId,
+            @Value("${payos.api-key-chi}") String apiKey,
+            @Value("${payos.checksum-key-chi}") String checksumKey) {
         log.info(
                 "PayOS config loaded: clientIdPresent={}, apiKeyPresent={}, checksumKeyPresent={}",
                 isPresent(clientId),

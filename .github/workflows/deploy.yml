@@ -154,4 +154,4 @@ jobs:
             -o IdentitiesOnly=yes "$REMOTE" \
             "cd ~/senviet && docker login --username '$DOCKER_USERNAME' --password-stdin"
           ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$REMOTE" \
-            "cd ~/senviet && test -f .env && IMAGE_TAG=$IMAGE_TAG docker compose --env-file .env -f docker-compose.prod.yml pull && IMAGE_TAG=$IMAGE_TAG docker compose --env-file .env -f docker-compose.prod.yml up -d --remove-orphans"
+            "cd ~/senviet && test -f .env && IMAGE_TAG=$IMAGE_TAG docker compose --profile tunnel --env-file .env -f docker-compose.prod.yml pull && IMAGE_TAG=$IMAGE_TAG docker compose --profile tunnel --env-file .env -f docker-compose.prod.yml up -d --remove-orphans"

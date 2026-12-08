@@ -35,11 +35,17 @@ GEMINI_API_KEY=your-gemini-api-key
 JWT_SECRET=your-long-random-jwt-secret
 REFUND_ENCRYPTION_KEY=your-base64-encoded-32-byte-key
 FRONTEND_URL=https://your-frontend-domain
+# Required only for automatic PayOS bank-refund payouts
+CLIENT_ID_CHI=your-payout-client-id
+API_KEY_CHI=your-payout-api-key
+CHECKSUM_KEY_CHI=your-payout-checksum-key
 ```
 
 The PostgreSQL service runs in Compose; the existing `postgres_data` volume is retained across deployments. Do not run `docker compose down -v`, which would delete the database data. The AI service connects to this database using the same `DB_NAME`, `DB_USERNAME`, and `DB_PASSWORD`.
 
 Generate `REFUND_ENCRYPTION_KEY` as a Base64-encoded 32-byte key and keep it stable; changing it makes previously encrypted refund bank details unreadable. The workflow deploys commit-specific image tags and also updates `latest`. Caddy publishes ports `80` and `443`; Backend, AI, and database ports stay private to the Compose network.
+
+Automatic bank-refund payouts require valid PayOS payout credentials in the EC2 `.env`. If any of `CLIENT_ID_CHI`, `API_KEY_CHI`, or `CHECKSUM_KEY_CHI` is missing, automatic payout requests are rejected with the missing variable names; manual refunds remain available.
 
 ## Public API with Caddy
 

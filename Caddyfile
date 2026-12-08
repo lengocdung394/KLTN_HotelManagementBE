@@ -1,0 +1,17 @@
+api.senviet.tobo.id.vn {
+  encode zstd gzip
+
+  @socket path /socket.io*
+  handle @socket {
+    reverse_proxy backend:8085
+  }
+
+  @ai path /ai* /admin-ai* /api/admin-ai* /api/translate*
+  handle @ai {
+    reverse_proxy ai-service:8000
+  }
+
+  handle {
+    reverse_proxy backend:8081
+  }
+}

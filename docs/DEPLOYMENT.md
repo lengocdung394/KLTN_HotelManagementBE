@@ -35,18 +35,21 @@ GEMINI_API_KEY=your-gemini-api-key
 JWT_SECRET=your-long-random-jwt-secret
 REFUND_ENCRYPTION_KEY=your-base64-encoded-32-byte-key
 FRONTEND_URL=https://your-frontend-domain
-COMPOSE_PROFILES=tunnel
-CLOUDFLARE_TUNNEL_TOKEN=your-cloudflare-tunnel-token
 ```
 
 The PostgreSQL service runs in Compose; the existing `postgres_data` volume is retained across deployments. Do not run `docker compose down -v`, which would delete the database data. The AI service connects to this database using the same `DB_NAME`, `DB_USERNAME`, and `DB_PASSWORD`.
 
-Generate `REFUND_ENCRYPTION_KEY` as a Base64-encoded 32-byte key and keep it stable; changing it makes previously encrypted refund bank details unreadable. The workflow deploys commit-specific image tags and also updates `latest`. Compose publishes Backend ports `8081` and `8085`; keep AI port `8000` private to the Compose network.
+Generate `REFUND_ENCRYPTION_KEY` as a Base64-encoded 32-byte key and keep it stable; changing it makes previously encrypted refund bank details unreadable. The workflow deploys commit-specific image tags and also updates `latest`. Caddy publishes ports `80` and `443`; Backend, AI, and database ports stay private to the Compose network.
 
-## Cloudflare Tunnel
+## Public API with Caddy
 
-Create a remotely-managed tunnel in Cloudflare Zero Trust and add public hostnames for the AI service (`http://ai-service:8000`) and Socket.IO (`http://backend:8085`). Add its tunnel token to `~/senviet/.env` on EC2; do not commit or paste the token into chat. Setting `COMPOSE_PROFILES=tunnel` enables the `cloudflared` container during deployment.
+Create an `A` record for `api.senviet.tobo.id.vn` pointing to the EC2 public IPv4 address. Allow inbound TCP ports `80` and `443` in the EC2 security group so Caddy can receive traffic and obtain/renew its HTTPS certificate. Keep ports `8081`, `8085`, `8000`, and `5432` closed to inbound Internet traffic.
 
-Keep inbound ports `8000` and `8085` closed in the EC2 security group; Cloudflare Tunnel reaches both services over the Compose network. Set `VITE_SOCKET_URL` in both Staff FE and Customer FE Vercel projects to `https://<socket-public-hostname>` and redeploy them. The Staff FE's `VITE_AI_SERVICE_URL` and Customer FE's AI rewrite should use the AI public hostname. Replace the placeholders with hostnames created in Cloudflare; Quick Tunnels are temporary and only suitable for testing.
+The deployment workflow copies `Caddyfile` to `~/senviet`; Caddy automatically provisions HTTPS and routes requests over the private Compose network: `/socket.io*` to Socket.IO (`backend:8085`), AI paths (`/ai*`, `/admin-ai*`, `/api/admin-ai*`, `/api/translate*`) to `ai-service:8000`, and all other paths to Backend (`backend:8081`).
 
-On the 2 CPU / 2 GiB instance, container limits are 640 MiB / 0.9 CPU for Backend, 640 MiB / 0.5 CPU for AI, 384 MiB / 0.4 CPU for PostgreSQL, and 96 MiB / 0.1 CPU for Cloudflare Tunnel (1,760 MiB and 1.9 CPU combined), leaving host resources available.
+Use the same origin for all Vercel FE service URLs, then redeploy:
+
+- Staff FE: `VITE_API_URL`, `VITE_SOCKET_URL`, and `VITE_AI_SERVICE_URL` = `https://api.senviet.tobo.id.vn`
+- Customer FE: `VITE_API_URL`, `VITE_SOCKET_URL`, and `VITE_AI_URL` = `https://api.senviet.tobo.id.vn`
+
+On the 2 CPU / 2 GiB instance, container limits are 640 MiB / 0.9 CPU for Backend, 96 MiB / 0.05 CPU for Caddy, 640 MiB / 0.5 CPU for AI, and 384 MiB / 0.4 CPU for PostgreSQL (1,760 MiB and 1.85 CPU combined), leaving host resources available.

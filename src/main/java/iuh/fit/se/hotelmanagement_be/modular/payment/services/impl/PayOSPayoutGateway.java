@@ -7,17 +7,24 @@ import vn.payos.PayOS;
 import vn.payos.model.v1.payouts.Payout;
 import vn.payos.model.v1.payouts.PayoutRequests;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
 @Slf4j
 public class PayOSPayoutGateway {
     private final PayOS payOS;
+    private final List<String> missingConfiguration;
 
     public PayOSPayoutGateway(
             @Value("${payos.client-id-chi}") String clientId,
             @Value("${payos.api-key-chi}") String apiKey,
             @Value("${payos.checksum-key-chi}") String checksumKey) {
+        List<String> missing = new ArrayList<>();
+        if (!isPresent(clientId)) missing.add("CLIENT_ID_CHI");
+        if (!isPresent(apiKey)) missing.add("API_KEY_CHI");
+        if (!isPresent(checksumKey)) missing.add("CHECKSUM_KEY_CHI");
+        this.missingConfiguration = List.copyOf(missing);
         log.info(
                 "PayOS config loaded: clientIdPresent={}, apiKeyPresent={}, checksumKeyPresent={}",
                 isPresent(clientId),
@@ -36,6 +43,7 @@ public class PayOSPayoutGateway {
             String description,
             String bankBin,
             String accountNumber) {
+        requireConfiguration();
         PayoutRequests payoutRequest = PayoutRequests.builder()
                 .referenceId(referenceId)
                 .amount(amount)
@@ -48,6 +56,14 @@ public class PayOSPayoutGateway {
     }
 
     public Payout get(String payoutId) {
+        requireConfiguration();
         return payOS.payouts().get(payoutId);
+    }
+
+    private void requireConfiguration() {
+        if (!missingConfiguration.isEmpty()) {
+            throw new IllegalStateException(
+                    "PayOS payout credentials are missing: " + String.join(", ", missingConfiguration) + ".");
+        }
     }
 }

@@ -89,10 +89,10 @@ public class HousekeepingTaskService {
                 .filter(candidate -> candidate.getHotel() != null && hotelId.equals(candidate.getHotel().getId()))
                 .filter(candidate -> isHousekeeping(candidate.getPosition()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Chọn nhân viên buồng phòng đang thuộc chi nhánh."));
-        if (!isScheduledForHousekeeping(employee.getId(), hotelId, task.getCreatedAt())) {
+        if (!isOnDutyHousekeeping(employee.getId(), hotelId)) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Chỉ phân công được nhân viên buồng phòng đã được xếp lịch trong ngày checkout."
+                    "Chỉ phân công được nhân viên buồng phòng đang trong ca trực hiện tại."
             );
         }
 
@@ -268,21 +268,28 @@ public class HousekeepingTaskService {
         return value.contains("buồng") || value.contains("buong") || value.contains("housekeeping") || value.contains("housekeeper");
     }
 
-    private boolean isScheduledForHousekeeping(
-            String employeeId,
-            Long hotelId,
-            LocalDateTime checkoutTime
-    ) {
-        if (checkoutTime == null) return false;
+    private boolean isOnDutyHousekeeping(String employeeId, Long hotelId) {
+        LocalDateTime now = LocalDateTime.now();
+        LocalTime time = now.toLocalTime();
+        LocalDate workDate = now.toLocalDate();
+        String shiftType;
 
-        LocalDate workDate = checkoutTime.toLocalDate();
-        if (checkoutTime.toLocalTime().isBefore(LocalTime.of(6, 0))) {
+        if (time.isBefore(LocalTime.of(6, 0))) {
             workDate = workDate.minusDays(1);
+            shiftType = "Ca đêm";
+        } else if (time.isBefore(LocalTime.of(14, 0))) {
+            shiftType = "Ca sáng";
+        } else if (time.isBefore(LocalTime.of(22, 0))) {
+            shiftType = "Ca chiều";
+        } else {
+            shiftType = "Ca đêm";
         }
+
         return shiftAssignmentRepository.findByHotelIdAndWorkDate(hotelId, workDate).stream()
                 .filter(assignment -> assignment.getEmployee() != null
                         && employeeId.equals(assignment.getEmployee().getId()))
                 .filter(assignment -> "SCHEDULED".equalsIgnoreCase(assignment.getStatus()))
+                .filter(assignment -> shiftType.equalsIgnoreCase(assignment.getShiftType()))
                 .filter(assignment -> isHousekeeping(assignment.getRole()))
                 .findAny()
                 .isPresent();

@@ -204,8 +204,9 @@ public class SocketIOConfig {
                         autoPayload.put("message", autoReplyText);
                         autoPayload.put("isAutoReply", true);
                         autoPayload.put("timestamp", java.time.Instant.now().toString());
-                        client.sendEvent("staff_chat_reply", autoPayload);
-                        server.getRoomOperations("user_" + cId).sendEvent("staff_chat_reply", autoPayload);
+                        client.sendEvent("staff_customer_chat_reply", autoPayload);
+                        server.getRoomOperations("user_" + cId).sendEvent("staff_customer_chat_reply", autoPayload);
+                        server.getRoomOperations(cId).sendEvent("staff_customer_chat_reply", autoPayload);
                     }
                 }
             } catch (Exception autoErr) {

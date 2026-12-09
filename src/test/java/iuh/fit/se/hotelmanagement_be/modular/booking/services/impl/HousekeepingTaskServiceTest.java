@@ -22,7 +22,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -48,9 +50,23 @@ class HousekeepingTaskServiceTest {
     }
 
     @Test
-    void assignsCheckoutTaskToHousekeeperOnDifferentShiftThatDay() {
+    void assignsCheckoutTaskToHousekeeperOnCurrentShiftEvenWhenCheckoutWasEarlier() {
         Long hotelId = 7L;
         LocalDateTime checkoutTime = LocalDateTime.of(2026, 12, 4, 12, 0);
+        LocalDateTime now = LocalDateTime.now();
+        LocalDate workDate = now.toLocalDate();
+        LocalTime currentTime = now.toLocalTime();
+        String shiftType;
+        if (currentTime.isBefore(LocalTime.of(6, 0))) {
+            workDate = workDate.minusDays(1);
+            shiftType = "Ca đêm";
+        } else if (currentTime.isBefore(LocalTime.of(14, 0))) {
+            shiftType = "Ca sáng";
+        } else if (currentTime.isBefore(LocalTime.of(22, 0))) {
+            shiftType = "Ca chiều";
+        } else {
+            shiftType = "Ca đêm";
+        }
         Hotel hotel = Hotel.builder().id(hotelId).build();
         Account managerAccount = Account.builder()
                 .email("manager@example.com")
@@ -72,7 +88,8 @@ class HousekeepingTaskServiceTest {
         task.setCreatedAt(checkoutTime);
         ShiftAssignment laterShift = ShiftAssignment.builder()
                 .employee(housekeeper)
-                .workDate(checkoutTime.toLocalDate())
+                .workDate(workDate)
+                .shiftType(shiftType)
                 .shiftTime("14:00 – 22:00")
                 .role("Buồng phòng")
                 .status("SCHEDULED")
@@ -83,7 +100,7 @@ class HousekeepingTaskServiceTest {
         when(accountRepository.findByEmail("manager@example.com")).thenReturn(Optional.of(managerAccount));
         when(taskRepository.findById("TASK-1")).thenReturn(Optional.of(task));
         when(employeeRepository.findById("EMP-1")).thenReturn(Optional.of(housekeeper));
-        when(shiftAssignmentRepository.findByHotelIdAndWorkDate(hotelId, checkoutTime.toLocalDate()))
+        when(shiftAssignmentRepository.findByHotelIdAndWorkDate(hotelId, workDate))
                 .thenReturn(List.of(laterShift));
 
         assertEquals("EMP-1", housekeepingTaskService.assignTask("TASK-1", "EMP-1").assignedEmployeeId());

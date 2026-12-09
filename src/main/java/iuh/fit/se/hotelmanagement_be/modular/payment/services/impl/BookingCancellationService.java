@@ -786,7 +786,7 @@ public class BookingCancellationService {
         RefundBankDetails bankDetails = decryptBankDetails(cancellation);
         validatePayoutBankDetails(bankDetails);
         if (cancellation.getPayoutReference() == null) {
-            cancellation.setPayoutReference("REF-" + cancellation.getId());
+            cancellation.setPayoutReference("REF-" + UUID.randomUUID());
         }
         cancellation.setStatus(BookingCancellationStatus.PAYOUT_PROCESSING);
         cancellation.setPayoutError(null);

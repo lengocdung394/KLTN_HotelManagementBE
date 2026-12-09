@@ -13,6 +13,8 @@ public interface ShiftService {
 
     List<ShiftAssignmentResponse> getTodayShifts(Long hotelId, LocalDate date);
 
+    List<ShiftAssignmentResponse> getOnDutyHousekeepingShifts(Long hotelId);
+
     DailyShiftSummaryResponse getDailyShiftSummary(Long hotelId, LocalDate date);
 
     WeeklyScheduleResponse getWeeklySchedule(Long hotelId, LocalDate weekStartDate);

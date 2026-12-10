@@ -23,6 +23,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAdjusters;
@@ -47,6 +49,39 @@ public class ShiftServiceImpl implements ShiftService {
         List<ShiftAssignment> assignments = shiftAssignmentRepository.findByHotelIdAndWorkDate(hotelId, targetDate);
 
         return assignments.stream()
+                .map(this::toResponse)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<ShiftAssignmentResponse> getOnDutyHousekeepingShifts(Long hotelId) {
+        LocalDateTime now = LocalDateTime.now();
+        LocalTime time = now.toLocalTime();
+        LocalDate workDate = now.toLocalDate();
+        String shiftType;
+
+        if (time.isBefore(LocalTime.of(6, 0))) {
+            workDate = workDate.minusDays(1);
+            shiftType = "Ca đêm";
+        } else if (time.isBefore(LocalTime.of(14, 0))) {
+            shiftType = "Ca sáng";
+        } else if (time.isBefore(LocalTime.of(22, 0))) {
+            shiftType = "Ca chiều";
+        } else {
+            shiftType = "Ca đêm";
+        }
+
+        return shiftAssignmentRepository.findByHotelIdAndWorkDate(hotelId, workDate).stream()
+                .filter(assignment -> assignment.getEmployee() != null)
+                .filter(assignment -> "SCHEDULED".equalsIgnoreCase(assignment.getStatus()))
+                .filter(assignment -> shiftType.equalsIgnoreCase(assignment.getShiftType()))
+                .filter(assignment -> {
+                    String role = assignment.getRole();
+                    if (role == null) return false;
+                    String normalized = role.trim().toLowerCase(Locale.ROOT);
+                    return normalized.contains("buồng") || normalized.contains("buong")
+                            || normalized.contains("housekeeping") || normalized.contains("housekeeper");
+                })
                 .map(this::toResponse)
                 .collect(Collectors.toList());
     }

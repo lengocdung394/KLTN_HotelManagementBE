@@ -59,6 +59,18 @@ public class ShiftController {
     }
 
     @PreAuthorize("hasAnyAuthority('VIEW_STAFF_SHIFTS', 'ROLE_MANAGER', 'ROLE_ADMIN', 'ROLE_EMPLOYEE', 'ROLE_RECEPTIONIST', 'ROLE_STAFF')")
+    @GetMapping("/on-duty-housekeeping")
+    public ResponseEntity<ApiResponse<List<ShiftAssignmentResponse>>> getOnDutyHousekeepingShifts() {
+        Long targetHotelId = resolveHotelId(null);
+        List<ShiftAssignmentResponse> result = shiftService.getOnDutyHousekeepingShifts(targetHotelId);
+        return ResponseEntity.ok(ApiResponse.<List<ShiftAssignmentResponse>>builder()
+                .code(1000)
+                .message("Lấy nhân viên buồng phòng đang trực thành công")
+                .result(result)
+                .build());
+    }
+
+    @PreAuthorize("hasAnyAuthority('VIEW_STAFF_SHIFTS', 'ROLE_MANAGER', 'ROLE_ADMIN', 'ROLE_EMPLOYEE', 'ROLE_RECEPTIONIST', 'ROLE_STAFF')")
     @GetMapping("/today/summary")
     @Operation(summary = "Lấy tóm tắt ca trực trong ngày",
             description = "Bao gồm ngày, thứ, trạng thái đủ ca và danh sách phân công.")

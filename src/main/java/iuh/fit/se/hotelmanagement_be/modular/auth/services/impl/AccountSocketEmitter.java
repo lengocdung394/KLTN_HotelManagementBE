@@ -61,8 +61,14 @@ public class AccountSocketEmitter {
     public void emitGuestCustomerCreated(String customerId, Long hotelId) {
         GuestCustomerCreatedPayload payload = new GuestCustomerCreatedPayload(
                 customerId, hotelId, Instant.now());
-        afterCommit(() -> socketIOServer.getRoomOperations(SUPER_ADMIN_ROOM)
-                .sendEvent("customer_created", payload));
+        afterCommit(() -> {
+            if (hotelId != null) {
+                socketIOServer.getRoomOperations("hotel_" + hotelId)
+                        .sendEvent("customer_created", payload);
+            }
+            socketIOServer.getRoomOperations(SUPER_ADMIN_ROOM)
+                    .sendEvent("customer_created", payload);
+        });
     }
 
     private record GuestCustomerCreatedPayload(String customerId, Long hotelId, Instant createdAt) {

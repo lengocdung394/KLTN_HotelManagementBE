@@ -704,7 +704,19 @@ public class BookingCancellationService {
         cancellation.setReviewedBy(account);
         cancellation.setReviewedAt(LocalDateTime.now());
         cancellation.setReviewNote(request == null ? null : trimToNull(request.getNote()));
-        return toResponse(cancellationRepository.save(cancellation));
+        BookingCancellation saved = cancellationRepository.save(cancellation);
+        Booking approvedBooking = saved.getBooking();
+        if (approvedBooking != null && approvedBooking.getCustomer() != null) {
+            bookingSocketEmitter.emitCustomerBookingStatus(
+                    approvedBooking.getCustomer(),
+                    approvedBooking,
+                    NotificationType.BOOKING_REFUND_COMPLETED,
+                    "Yêu cầu hoàn tiền đã được phê duyệt",
+                    "Booking #" + approvedBooking.getId() + " đã được quản lý phê duyệt hoàn "
+                            + formatMoney(saved.getRefundAmount()) + "đ."
+            );
+        }
+        return toResponse(saved);
     }
 
     @Transactional
@@ -724,7 +736,18 @@ public class BookingCancellationService {
         cancellation.setReviewedAt(LocalDateTime.now());
         cancellation.setReviewNote(note);
         clearBankDetails(cancellation);
-        return toResponse(cancellationRepository.save(cancellation));
+        BookingCancellation saved = cancellationRepository.save(cancellation);
+        Booking rejectedBooking = saved.getBooking();
+        if (rejectedBooking != null && rejectedBooking.getCustomer() != null) {
+            bookingSocketEmitter.emitCustomerBookingStatus(
+                    rejectedBooking.getCustomer(),
+                    rejectedBooking,
+                    NotificationType.BOOKING_UPDATED,
+                    "Yêu cầu hoàn tiền bị từ chối",
+                    "Booking #" + rejectedBooking.getId() + " không được duyệt hoàn tiền: " + note
+            );
+        }
+        return toResponse(saved);
     }
 
     @Transactional
@@ -917,6 +940,16 @@ public class BookingCancellationService {
         if (booking.getHotel() != null) {
             bookingSocketEmitter.emitRefundCompleted(booking.getHotel().getId(), booking.getId(), cancellation.getRefundAmount());
             bookingSocketEmitter.emitBookingStateUpdated(booking.getHotel().getId(), booking.getId(), "REFUND_COMPLETED");
+        }
+        if (booking.getCustomer() != null) {
+            bookingSocketEmitter.emitCustomerBookingStatus(
+                    booking.getCustomer(),
+                    booking,
+                    NotificationType.BOOKING_REFUND_COMPLETED,
+                    "Đã hoàn tiền thành công",
+                    "Đã xác nhận hoàn " + formatMoney(cancellation.getRefundAmount())
+                            + "đ cho booking #" + booking.getId() + "."
+            );
         }
         String refundEmail = trimToNull(cancellation.getRefundEmail());
         if (refundEmail == null) {

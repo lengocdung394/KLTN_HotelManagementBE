@@ -59,6 +59,12 @@ public class Account implements UserDetails {
             inverseJoinColumns = @JoinColumn(name = "role_id"))
     Set<Role> roles;
 
+    @Transient
+    @EqualsAndHashCode.Exclude
+    @ToString.Exclude
+    @Builder.Default
+    Set<String> inheritedPermissionCodes = Set.of();
+
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
@@ -75,6 +81,9 @@ public class Account implements UserDetails {
                         authorityNames.add(permission.getCode())
                 );
             }
+        }
+        if (inheritedPermissionCodes != null) {
+            authorityNames.addAll(inheritedPermissionCodes);
         }
         return authorityNames.stream()
                 .map(SimpleGrantedAuthority::new)

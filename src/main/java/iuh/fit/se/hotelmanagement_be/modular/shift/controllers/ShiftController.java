@@ -106,7 +106,7 @@ public class ShiftController {
                 .build());
     }
 
-    @PreAuthorize("hasAuthority('ROLE_MANAGER')")
+    @PreAuthorize("hasAnyAuthority('ROLE_MANAGER', 'ROLE_ADMIN')")
     @PostMapping("/assign")
     @Operation(summary = "Phân công một ca trực cho nhân viên",
             description = "Tạo mới hoặc cập nhật phân công nhân viên vào ca làm việc theo ngày và vị trí.")
@@ -123,7 +123,7 @@ public class ShiftController {
                 .build());
     }
 
-    @PreAuthorize("hasAuthority('ROLE_MANAGER')")
+    @PreAuthorize("hasAnyAuthority('ROLE_MANAGER', 'ROLE_ADMIN')")
     @PostMapping("/assign-batch")
     @Operation(summary = "Lưu phân công ca trực hàng loạt cho cả tuần",
             description = "Nhận danh sách phân ca của nhiều ngày/nhiều vị trí và lưu đồng loạt vào CSDL.")
@@ -140,7 +140,7 @@ public class ShiftController {
                 .build());
     }
 
-    @PreAuthorize("hasAuthority('ROLE_MANAGER')")
+    @PreAuthorize("hasAnyAuthority('ROLE_MANAGER', 'ROLE_ADMIN')")
     @PutMapping("/weekly")
     @Operation(summary = "Thay thế lịch phân ca cho một tuần")
     public ResponseEntity<ApiResponse<WeeklyScheduleResponse>> replaceWeeklySchedule(
@@ -157,7 +157,7 @@ public class ShiftController {
                 .build());
     }
 
-    @PreAuthorize("hasAuthority('ROLE_MANAGER')")
+    @PreAuthorize("hasAnyAuthority('ROLE_MANAGER', 'ROLE_ADMIN')")
     @DeleteMapping("/weekly")
     @Operation(summary = "Xóa toàn bộ lịch phân ca đã lưu của một tuần")
     public ResponseEntity<ApiResponse<WeeklyScheduleResponse>> clearWeeklySchedule(
@@ -173,7 +173,7 @@ public class ShiftController {
                 .build());
     }
 
-    @PreAuthorize("hasAuthority('ROLE_MANAGER')")
+    @PreAuthorize("hasAnyAuthority('ROLE_MANAGER', 'ROLE_ADMIN')")
     @PostMapping("/weekly/copy")
     @Operation(summary = "Sao chép lịch phân ca từ tuần nguồn sang tuần đích")
     public ResponseEntity<ApiResponse<WeeklyScheduleResponse>> copyWeeklySchedule(
@@ -190,7 +190,7 @@ public class ShiftController {
                 .build());
     }
 
-    @PreAuthorize("hasAuthority('ROLE_MANAGER')")
+    @PreAuthorize("hasAnyAuthority('ROLE_MANAGER', 'ROLE_ADMIN')")
     @DeleteMapping("/{shiftId}")
     @Operation(summary = "Hủy / Xóa phân công một ca trực")
     public ResponseEntity<ApiResponse<Void>> deleteShift(@PathVariable String shiftId) {

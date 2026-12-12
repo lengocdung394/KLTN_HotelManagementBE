@@ -139,7 +139,7 @@ public class HotelClosureService {
     @Transactional(readOnly = true)
     public List<HotelClosureResponse> listSchedules(Account account) {
         requireRole(account, Set.of(
-                "ROLE_SUPER_ADMIN", "ROLE_MANAGER", "ROLE_EMPLOYEE", "ROLE_RECEPTIONIST", "ROLE_STAFF"));
+                "ROLE_SUPER_ADMIN", "ROLE_ADMIN", "ROLE_MANAGER", "ROLE_EMPLOYEE", "ROLE_RECEPTIONIST", "ROLE_STAFF"));
         List<HotelClosureSchedule> schedules = account.getHotelId() == null
                 ? scheduleRepository.findAll().stream()
                     .sorted((left, right) -> right.getStartDate().compareTo(left.getStartDate())).toList()
@@ -539,7 +539,7 @@ public class HotelClosureService {
     }
 
     private void requireStaffRole(Account account) {
-        requireRole(account, Set.of("ROLE_MANAGER", "ROLE_EMPLOYEE", "ROLE_RECEPTIONIST", "ROLE_STAFF"));
+        requireRole(account, Set.of("ROLE_ADMIN", "ROLE_MANAGER", "ROLE_EMPLOYEE", "ROLE_RECEPTIONIST", "ROLE_STAFF"));
         if (account.getHotelId() == null) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tài khoản không thuộc chi nhánh khách sạn.");
         }

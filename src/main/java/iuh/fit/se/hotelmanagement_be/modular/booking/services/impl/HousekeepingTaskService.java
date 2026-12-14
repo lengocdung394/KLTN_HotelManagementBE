@@ -15,8 +15,7 @@ import iuh.fit.se.hotelmanagement_be.modular.room.entities.Room;
 import iuh.fit.se.hotelmanagement_be.modular.room.entities.enums.RoomStatus;
 import iuh.fit.se.hotelmanagement_be.modular.room.services.impl.RoomSocketEmitter;
 import iuh.fit.se.hotelmanagement_be.modular.room.repositories.RoomRepository;
-import iuh.fit.se.hotelmanagement_be.modular.shift.entities.ShiftAssignment;
-import iuh.fit.se.hotelmanagement_be.modular.shift.repositories.ShiftAssignmentRepository;
+import iuh.fit.se.hotelmanagement_be.modular.shift.services.ShiftService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -24,9 +23,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.util.List;
 import java.util.Locale;
 
@@ -43,7 +40,7 @@ public class HousekeepingTaskService {
     private final RoomRepository roomRepository;
     private final RoomSocketEmitter roomSocketEmitter;
     private final NotificationService notificationService;
-    private final ShiftAssignmentRepository shiftAssignmentRepository;
+    private final ShiftService shiftService;
     private final BookingSocketEmitter bookingSocketEmitter;
 
     @Transactional
@@ -269,29 +266,7 @@ public class HousekeepingTaskService {
     }
 
     private boolean isOnDutyHousekeeping(String employeeId, Long hotelId) {
-        LocalDateTime now = LocalDateTime.now();
-        LocalTime time = now.toLocalTime();
-        LocalDate workDate = now.toLocalDate();
-        String shiftType;
-
-        if (time.isBefore(LocalTime.of(6, 0))) {
-            workDate = workDate.minusDays(1);
-            shiftType = "Ca đêm";
-        } else if (time.isBefore(LocalTime.of(14, 0))) {
-            shiftType = "Ca sáng";
-        } else if (time.isBefore(LocalTime.of(22, 0))) {
-            shiftType = "Ca chiều";
-        } else {
-            shiftType = "Ca đêm";
-        }
-
-        return shiftAssignmentRepository.findByHotelIdAndWorkDate(hotelId, workDate).stream()
-                .filter(assignment -> assignment.getEmployee() != null
-                        && employeeId.equals(assignment.getEmployee().getId()))
-                .filter(assignment -> "SCHEDULED".equalsIgnoreCase(assignment.getStatus()))
-                .filter(assignment -> shiftType.equalsIgnoreCase(assignment.getShiftType()))
-                .filter(assignment -> isHousekeeping(assignment.getRole()))
-                .findAny()
-                .isPresent();
+        return shiftService.getOnDutyHousekeepingShifts(hotelId).stream()
+                .anyMatch(assignment -> employeeId.equals(assignment.getEmployeeId()));
     }
 }

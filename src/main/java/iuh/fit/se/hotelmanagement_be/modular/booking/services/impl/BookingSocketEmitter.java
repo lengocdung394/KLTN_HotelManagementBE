@@ -399,28 +399,28 @@ public class BookingSocketEmitter {
     ) {
         if (customer != null && booking != null) {
             String roomName = "user_" + customer.getId();
-            socketIOServer.getRoomOperations(roomName)
-                    .sendEvent("customer_booking_updated", booking);
-            socketIOServer.getRoomOperations(customer.getId())
-                    .sendEvent("customer_booking_updated", booking);
-            log.info("👤 [Booking Socket] Đã gửi trạng thái tới user room: {}", roomName);
+            Long hotelId = booking.getHotel() == null ? null : booking.getHotel().getId();
+            Map<String, Object> customerBookingPayload = new java.util.HashMap<>();
+            customerBookingPayload.put("id", booking.getId());
+            customerBookingPayload.put("bookingId", booking.getId());
+            customerBookingPayload.put("bookingStatus", booking.getBookingStatus() != null ? booking.getBookingStatus().name() : null);
+            customerBookingPayload.put("hotelId", hotelId);
 
-            if (customer.getAccount() != null && customer.getAccount().getId() != null) {
-                String accId = customer.getAccount().getId();
-                socketIOServer.getRoomOperations("user_" + accId).sendEvent("customer_booking_updated", booking);
-                socketIOServer.getRoomOperations(accId).sendEvent("customer_booking_updated", booking);
-                Long hotelId = booking.getHotel() == null ? null : booking.getHotel().getId();
+            NotificationSocketPayload notifPayload = null;
+            String accId = (customer.getAccount() != null && customer.getAccount().getId() != null)
+                    ? customer.getAccount().getId()
+                    : null;
+            if (accId != null) {
                 Notification notification = notificationService.createAndPublishToCustomer(
-                        customer.getAccount().getId(),
+                        accId,
                         hotelId,
                         notificationType,
                         title,
                         description,
                         "BOOKING",
                         booking.getId());
-
                 if (notification != null) {
-                    NotificationSocketPayload payload = new NotificationSocketPayload(
+                    notifPayload = new NotificationSocketPayload(
                             notification.getId(),
                             hotelId,
                             notificationType,
@@ -428,15 +428,51 @@ public class BookingSocketEmitter {
                             description,
                             "BOOKING",
                             booking.getId(),
-                            notification.getCreatedAt() != null ? notification.getCreatedAt().toString() : java.time.LocalDateTime.now().toString()
+                            notification.getCreatedAt() != null
+                                    ? notification.getCreatedAt().toString()
+                                    : java.time.LocalDateTime.now().toString()
                     );
-                    socketIOServer.getRoomOperations(roomName).sendEvent("notification_created", payload);
-                    socketIOServer.getRoomOperations(customer.getId()).sendEvent("notification_created", payload);
-                    if (customer.getEmail() != null) {
-                        socketIOServer.getRoomOperations(customer.getEmail()).sendEvent("notification_created", payload);
-                    }
                 }
             }
+
+            final NotificationSocketPayload finalNotifPayload = notifPayload;
+            final String customerId = customer.getId();
+            final String customerEmail = customer.getEmail();
+            Runnable emit = () -> {
+                try {
+                    socketIOServer.getRoomOperations(roomName)
+                            .sendEvent("customer_booking_updated", customerBookingPayload);
+                    socketIOServer.getRoomOperations(customerId)
+                            .sendEvent("customer_booking_updated", customerBookingPayload);
+                    if (accId != null) {
+                        socketIOServer.getRoomOperations("user_" + accId)
+                                .sendEvent("customer_booking_updated", customerBookingPayload);
+                        socketIOServer.getRoomOperations(accId)
+                                .sendEvent("customer_booking_updated", customerBookingPayload);
+                    }
+                    if (finalNotifPayload != null) {
+                        socketIOServer.getRoomOperations(roomName).sendEvent("notification_created", finalNotifPayload);
+                        socketIOServer.getRoomOperations(customerId).sendEvent("notification_created", finalNotifPayload);
+                        if (customerEmail != null) {
+                            socketIOServer.getRoomOperations(customerEmail).sendEvent("notification_created", finalNotifPayload);
+                        }
+                    }
+                    log.info("👤 [Booking Socket] Đã gửi trạng thái tới user room: {}", roomName);
+                } catch (RuntimeException exception) {
+                    log.error("Không thể gửi trạng thái booking {} tới customer {}", customerBookingPayload.get("bookingId"), customerId, exception);
+                }
+            };
+
+            if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+                emit.run();
+                return;
+            }
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    emit.run();
+                }
+            });
         }
     }
     //

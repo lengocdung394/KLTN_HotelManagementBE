@@ -55,7 +55,7 @@ public class ShiftServiceImpl implements ShiftService {
 
     @Override
     public List<ShiftAssignmentResponse> getOnDutyHousekeepingShifts(Long hotelId) {
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(HOTEL_TIME_ZONE);
         LocalTime time = now.toLocalTime();
         LocalDate workDate = now.toLocalDate();
         String shiftType;

@@ -10,4 +10,5 @@ public interface BuildingService {
     BuildingResponse createBuilding(BuildingCreateRequest building, Long hotelId);
     List<BuildingResponse> getBuildingsByHotelId(Long hotelId);
     BuildingResponse updateBuilding(String buildingId, BuildingCreateRequest request, Long hotelId, boolean isSuperAdmin);
+    void deleteBuilding(String buildingId, Long hotelId, boolean isSuperAdmin);
 }

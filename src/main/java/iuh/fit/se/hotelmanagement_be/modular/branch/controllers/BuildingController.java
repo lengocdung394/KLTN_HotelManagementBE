@@ -88,5 +88,23 @@ public class BuildingController {
                 .build());
     }
 
+    @DeleteMapping("/deleteBuilding/{buildingId}")
+    @PreAuthorize("(hasAuthority('MANAGE_BUILDINGS') and principal.hotelId != null) or hasAuthority('ROLE_SUPER_ADMIN')")
+    @Operation(summary = "Xóa tòa nhà khi chưa có tầng trực thuộc")
+    public ResponseEntity<ApiResponse<Void>> deleteBuilding(
+            @PathVariable String buildingId,
+            Authentication authentication) {
+        Account account = (Account) authentication.getPrincipal();
+        boolean isSuperAdmin = authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_SUPER_ADMIN".equals(authority.getAuthority()));
+
+        buildingService.deleteBuilding(buildingId, account.getHotelId(), isSuperAdmin);
+
+        return ResponseEntity.ok(ApiResponse.<Void>builder()
+                .code(HttpStatus.OK.value())
+                .message("Xóa tòa nhà thành công.")
+                .build());
+    }
+
 
 }

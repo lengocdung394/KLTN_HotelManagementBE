@@ -6,6 +6,7 @@ import iuh.fit.se.hotelmanagement_be.exception.ErrorCode;
 import iuh.fit.se.hotelmanagement_be.modular.branch.entities.Building;
 import iuh.fit.se.hotelmanagement_be.modular.branch.entities.Hotel;
 import iuh.fit.se.hotelmanagement_be.modular.branch.repositories.BuildingRepository;
+import iuh.fit.se.hotelmanagement_be.modular.branch.repositories.FloorRepository;
 import iuh.fit.se.hotelmanagement_be.modular.branch.repositories.HotelRepository;
 import iuh.fit.se.hotelmanagement_be.modular.branch.requests.BuildingCreateRequest;
 import iuh.fit.se.hotelmanagement_be.modular.branch.responses.BuildingResponse;
@@ -32,6 +33,7 @@ import java.util.stream.Collectors;
 public class BuildingServiceImpl implements BuildingService {
 
     BuildingRepository buildingRepository;
+    FloorRepository floorRepository;
     HotelRepository hotelRepository;
     BuildingFloorSocketEmitter buildingFloorSocketEmitter;
 
@@ -179,6 +181,43 @@ public class BuildingServiceImpl implements BuildingService {
         }
 
         return response;
+    }
+
+    @Override
+    @Transactional
+    public void deleteBuilding(String buildingId, Long hotelId, boolean isSuperAdmin) {
+        if (!isSuperAdmin && hotelId == null) {
+            throw new AppException(ErrorCode.MANAGER_HOTEL_NOT_ASSIGNED);
+        }
+        if (buildingId == null || buildingId.isBlank()) {
+            throw new AppException(ErrorCode.BUILDING_ID_REQUIRED);
+        }
+
+        Building building = isSuperAdmin
+                ? buildingRepository.findById(buildingId)
+                .orElseThrow(() -> new AppException(ErrorCode.BUILDING_NOT_FOUND))
+                : buildingRepository.findByIdAndHotelId(buildingId, hotelId)
+                .orElseThrow(() -> new AppException(ErrorCode.BUILDING_NOT_FOUND));
+
+        if (floorRepository.existsByBuilding_Id(building.getId())) {
+            throw new AppException(ErrorCode.BUILDING_HAS_FLOORS);
+        }
+
+        Long buildingHotelId = building.getHotel().getId();
+        Map<String, Object> eventData = new LinkedHashMap<>();
+        eventData.put("id", building.getId());
+        eventData.put("name", building.getName());
+
+        buildingRepository.delete(building);
+
+        emitAfterCommit(() ->
+                buildingFloorSocketEmitter.emitBuildingChanged(
+                        buildingHotelId,
+                        "DELETED",
+                        eventData,
+                        isSuperAdmin
+                )
+        );
     }
 
     private void emitAfterCommit(Runnable emit) {

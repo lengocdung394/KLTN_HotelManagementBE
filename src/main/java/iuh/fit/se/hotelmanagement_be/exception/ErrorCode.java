@@ -96,6 +96,7 @@ public enum ErrorCode {
     BUILDING_NAME_REQUIRED(4022, "Tên tòa nhà không hợp lệ", HttpStatus.BAD_REQUEST),
     BUILDING_ID_REQUIRED(4023, "Mã ID tòa nhà không hợp lệ", HttpStatus.BAD_REQUEST),
     BUILDING_NOT_FOUND(4024, "Tòa nhà không tồn tại", HttpStatus.NOT_FOUND),
+    BUILDING_HAS_FLOORS(4025, "Không thể xóa tòa nhà vì vẫn còn tầng trực thuộc", HttpStatus.BAD_REQUEST),
 
     FLOOR_NUMBER_REQUIRED(4030, "Số tầng không hợp lệ", HttpStatus.BAD_REQUEST),
     FLOOR_ALREADY_EXISTS(4031, "Tầng này đã tồn tại trong tòa nhà", HttpStatus.BAD_REQUEST),

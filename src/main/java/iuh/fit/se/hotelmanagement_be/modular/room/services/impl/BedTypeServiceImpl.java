@@ -1,5 +1,7 @@
 package iuh.fit.se.hotelmanagement_be.modular.room.services.impl;
 
+import iuh.fit.se.hotelmanagement_be.exception.AppException;
+import iuh.fit.se.hotelmanagement_be.exception.ErrorCode;
 import iuh.fit.se.hotelmanagement_be.modular.room.entities.BedType;
 import iuh.fit.se.hotelmanagement_be.modular.room.repositories.BedTypeRepository;
 import iuh.fit.se.hotelmanagement_be.modular.room.repositories.RoomTypeBedRepository;
@@ -32,18 +34,11 @@ public class BedTypeServiceImpl implements BedTypeService {
     @Override
     public List<BedTypeGetAllResponse> findAll() {
         List<BedType> bedTypeList = bedTypeRepository.findAll();
+        Set<Long> usedBedTypeIds = new HashSet<>(roomTypeBedRepository.findUsedBedTypeIds());
 
-        return bedTypeList.stream().map(
-                bedType -> {
-
-                    return BedTypeGetAllResponse.builder()
-                            .id(bedType.getId())
-                            .name(bedType.getName())
-                            .description(bedType.getDescription()).build();
-                }
-
-        ).toList();
-
+        return bedTypeList.stream()
+                .map(bedType -> toResponse(bedType, usedBedTypeIds.contains(bedType.getId())))
+                .toList();
     }
 
     @Override
@@ -71,7 +66,7 @@ public class BedTypeServiceImpl implements BedTypeService {
         bedType.setDescription(normalizeDescription(request.getDescription()));
         bedType.setCapacity(request.getCapacity());
         bedType.setIsExtraBed(request.getIsExtraBed());
-        return toResponse(bedTypeRepository.save(bedType));
+        return toResponse(bedTypeRepository.save(bedType), roomTypeBedRepository.existsByBedType_Id(id));
     }
 
     @Override
@@ -80,7 +75,7 @@ public class BedTypeServiceImpl implements BedTypeService {
         BedType bedType = bedTypeRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy loại giường."));
         if (roomTypeBedRepository.existsByBedType_Id(id)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Không thể xóa loại giường vì đang có phòng sử dụng.");
+            throw new AppException(ErrorCode.BED_TYPE_IN_USE);
         }
         bedTypeRepository.delete(bedType);
     }
@@ -128,12 +123,17 @@ public class BedTypeServiceImpl implements BedTypeService {
     }
 
     private BedTypeGetAllResponse toResponse(BedType bedType) {
+        return toResponse(bedType, false);
+    }
+
+    private BedTypeGetAllResponse toResponse(BedType bedType, boolean inUse) {
         return BedTypeGetAllResponse.builder()
                 .id(bedType.getId())
                 .name(bedType.getName())
                 .description(bedType.getDescription())
                 .capacity(bedType.getCapacity())
                 .isExtraBed(bedType.getIsExtraBed())
+                .inUse(inUse)
                 .build();
     }
 

@@ -223,7 +223,8 @@ public enum ErrorCode {
     CHECKOUT_REFUND_INVALID_METHOD(2019, "Khoản thu dư chỉ được hoàn bằng tiền mặt hoặc chuyển khoản ngân hàng", HttpStatus.BAD_REQUEST),
     CHECKOUT_REFUND_INVALID_STATUS(2020, "Trạng thái yêu cầu hoàn dư check-out không cho phép thao tác này", HttpStatus.BAD_REQUEST),
     CHECKOUT_PAYMENT_REQUIRED(2021, "Khách cần thanh toán hết số tiền còn nợ trước khi check-out", HttpStatus.BAD_REQUEST),
-    PAYMENT_LINK_CREATION_FAILED(2016, "Không thể tạo liên kết thanh toán online; vui lòng thử lại", HttpStatus.BAD_GATEWAY);
+    PAYMENT_LINK_CREATION_FAILED(2016, "Không thể tạo liên kết thanh toán online; vui lòng thử lại", HttpStatus.BAD_GATEWAY),
+    BED_TYPE_IN_USE(2034, "Không thể xóa loại giường vì đang có phòng sử dụng.", HttpStatus.CONFLICT);
 
     //    PAID_SERVICE_CANNOT_BE_MODIFIED(4002, "[4002] Dịch vụ đã thanh toán, nghiêm cấm chỉnh sửa số lượng để đối soát kế toán", HttpStatus.BAD_REQUEST),
 //    DUPLICATE_SEASONAL_RATE(1040, "Đã tồn tại đợt giá mùa vụ cho loại phòng này trong khoảng thời gian đã chọn", HttpStatus.BAD_REQUEST),

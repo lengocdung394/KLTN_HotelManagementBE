@@ -25,4 +25,7 @@ public interface RoomTypeBedRepository extends JpaRepository<RoomBed, Long> {
     List<RoomBed> findByRoom_Id(String roomId);
 
     boolean existsByBedType_Id(Long bedTypeId);
+
+    @Query("SELECT DISTINCT rb.bedType.id FROM RoomBed rb WHERE rb.bedType IS NOT NULL")
+    List<Long> findUsedBedTypeIds();
 }

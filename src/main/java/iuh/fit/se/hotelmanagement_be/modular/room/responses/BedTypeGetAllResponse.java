@@ -19,4 +19,5 @@ public class BedTypeGetAllResponse {
     String description; // Sửa lỗi chính tả từ discription thành description nhé bạn
     Integer capacity;
     Boolean isExtraBed;
+    Boolean inUse;
 }

@@ -63,6 +63,17 @@ public class BedTypeController {
                 .build());
     }
 
+    @DeleteMapping("/deleteBedType/{id}")
+    @PreAuthorize("hasAuthority('ROLE_SUPER_ADMIN')")
+    @Operation(summary = "Xóa loại giường khi không có phòng nào sử dụng")
+    public ResponseEntity<ApiResponse<Void>> deleteBedType(@PathVariable Long id) {
+        bedTypeService.delete(id);
+        return ResponseEntity.ok(ApiResponse.<Void>builder()
+                .code(HttpStatus.OK.value())
+                .message("Xóa loại giường thành công.")
+                .build());
+    }
+
     @PostMapping("/importExcel")
     @PreAuthorize("hasAuthority('ROLE_SUPER_ADMIN')")
     public ResponseEntity<ApiResponse<List<BedTypeGetAllResponse>>> importBedTypes(

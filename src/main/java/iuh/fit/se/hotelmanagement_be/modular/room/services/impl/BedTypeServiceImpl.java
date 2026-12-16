@@ -2,6 +2,7 @@ package iuh.fit.se.hotelmanagement_be.modular.room.services.impl;
 
 import iuh.fit.se.hotelmanagement_be.modular.room.entities.BedType;
 import iuh.fit.se.hotelmanagement_be.modular.room.repositories.BedTypeRepository;
+import iuh.fit.se.hotelmanagement_be.modular.room.repositories.RoomTypeBedRepository;
 import iuh.fit.se.hotelmanagement_be.modular.room.requests.BedTypeRequest;
 import iuh.fit.se.hotelmanagement_be.modular.room.responses.BedTypeGetAllResponse;
 import iuh.fit.se.hotelmanagement_be.modular.room.services.BedTypeService;
@@ -26,6 +27,7 @@ import java.util.Set;
 public class BedTypeServiceImpl implements BedTypeService {
 
     BedTypeRepository bedTypeRepository;
+    RoomTypeBedRepository roomTypeBedRepository;
 
     @Override
     public List<BedTypeGetAllResponse> findAll() {
@@ -70,6 +72,17 @@ public class BedTypeServiceImpl implements BedTypeService {
         bedType.setCapacity(request.getCapacity());
         bedType.setIsExtraBed(request.getIsExtraBed());
         return toResponse(bedTypeRepository.save(bedType));
+    }
+
+    @Override
+    @Transactional
+    public void delete(Long id) {
+        BedType bedType = bedTypeRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy loại giường."));
+        if (roomTypeBedRepository.existsByBedType_Id(id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Không thể xóa loại giường vì đang có phòng sử dụng.");
+        }
+        bedTypeRepository.delete(bedType);
     }
 
     @Override

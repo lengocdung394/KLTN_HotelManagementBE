@@ -13,4 +13,6 @@ public interface AmenityService {
 
     AmenityGetAllResponse updateAmenity(Long id, AmenityRequest request);
 
+    void deleteAmenity(Long id);
+
 }

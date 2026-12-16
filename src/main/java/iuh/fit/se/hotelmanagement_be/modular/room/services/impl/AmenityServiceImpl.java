@@ -3,6 +3,7 @@ package iuh.fit.se.hotelmanagement_be.modular.room.services.impl;
 import com.corundumstudio.socketio.SocketIOServer;
 import iuh.fit.se.hotelmanagement_be.modular.room.entities.Amenity;
 import iuh.fit.se.hotelmanagement_be.modular.room.repositories.AmenityRepository;
+import iuh.fit.se.hotelmanagement_be.modular.room.repositories.RoomRepository;
 import iuh.fit.se.hotelmanagement_be.modular.room.requests.AmenityRequest;
 import iuh.fit.se.hotelmanagement_be.modular.room.responses.AmenityGetAllResponse;
 import iuh.fit.se.hotelmanagement_be.modular.room.services.AmenityService;
@@ -10,7 +11,10 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.text.Normalizer;
 import java.util.List;
@@ -22,6 +26,7 @@ import java.util.Locale;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class AmenityServiceImpl implements AmenityService {
     AmenityRepository amenityRepository;
+    RoomRepository roomRepository;
     SocketIOServer socketIOServer;
 
     @Override
@@ -60,6 +65,18 @@ public class AmenityServiceImpl implements AmenityService {
         Amenity saved = amenityRepository.save(amenity);
         publishAmenityUpdate(saved);
         return toResponse(saved);
+    }
+
+    @Override
+    @Transactional
+    public void deleteAmenity(Long id) {
+        Amenity amenity = amenityRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy tiện ích."));
+        if (roomRepository.existsByAmenities_Id(id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Không thể xóa tiện ích vì đang có phòng sử dụng.");
+        }
+        amenityRepository.delete(amenity);
+        publishAmenityUpdate(amenity);
     }
 
     private void publishAmenityUpdate(Amenity amenity) {

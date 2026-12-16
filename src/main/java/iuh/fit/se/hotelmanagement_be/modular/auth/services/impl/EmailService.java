@@ -15,8 +15,14 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import java.math.BigDecimal;
 import java.text.NumberFormat;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.List;
 import java.util.Locale;
 
@@ -722,6 +728,176 @@ public class EmailService {
 
     private BigDecimal zeroIfNull(BigDecimal amount) {
         return amount == null ? BigDecimal.ZERO : amount;
+    }
+
+    public record ShiftEmailEntry(
+            LocalDate workDate,
+            String shiftType,
+            String shiftTime,
+            String role,
+            String note
+    ) {}
+
+    @Async
+    public void sendWeeklyShiftScheduleEmail(
+            String email,
+            String employeeName,
+            String hotelName,
+            LocalDate weekStart,
+            LocalDate weekEnd,
+            List<ShiftEmailEntry> shifts) {
+        if (email == null || email.isBlank()) {
+            return;
+        }
+        try {
+            DateTimeFormatter shortDate = DateTimeFormatter.ofPattern("dd/MM");
+            DateTimeFormatter fullDate = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+            String weekLabel = weekStart.format(shortDate) + " - " + weekEnd.format(fullDate);
+            String safeEmployee = (employeeName == null || employeeName.isBlank()) ? "Nhân viên" : employeeName.trim();
+            String branch = (hotelName == null || hotelName.isBlank()) ? "Sen Việt" : hotelName.trim();
+            List<ShiftEmailEntry> safeShifts = shifts == null ? List.of() : shifts;
+            Map<LocalDate, ShiftEmailEntry> byDate = safeShifts.stream()
+                    .filter(item -> item != null && item.workDate() != null)
+                    .collect(Collectors.toMap(
+                            ShiftEmailEntry::workDate,
+                            Function.identity(),
+                            (first, second) -> first
+                    ));
+
+            StringBuilder rows = new StringBuilder();
+            StringBuilder plain = new StringBuilder();
+            plain.append("Xin chào ").append(safeEmployee).append(",\n")
+                    .append("Lịch ca làm việc tuần ").append(weekLabel)
+                    .append(" tại ").append(branch)
+                    .append(" (Tổng ").append(safeShifts.size()).append(" ca):\n\n");
+
+            for (LocalDate day = weekStart; !day.isAfter(weekEnd); day = day.plusDays(1)) {
+                String dayName = vietnameseDayName(day.getDayOfWeek());
+                String dateText = day.format(shortDate);
+                ShiftEmailEntry entry = byDate.get(day);
+                boolean hasShift = entry != null;
+
+                String rowBg = hasShift ? "#ffffff" : "#f8fafc";
+                String badgeStyle;
+                String badgeText;
+                String detailHtml;
+
+                if (hasShift) {
+                    badgeStyle = shiftBadgeStyle(entry.shiftType());
+                    badgeText = entry.shiftType() == null || entry.shiftType().isBlank() ? "Ca làm" : entry.shiftType();
+                    String timeText = (entry.shiftTime() == null || entry.shiftTime().isBlank()) ? "" : entry.shiftTime();
+                    String roleText = (entry.role() == null || entry.role().isBlank()) ? "" : entry.role();
+                    String noteText = (entry.note() == null || entry.note().isBlank()) ? "" : entry.note().trim();
+
+                    StringBuilder detail = new StringBuilder();
+                    if (!timeText.isBlank()) {
+                        detail.append("<div style=\"font-weight:700;color:#0f172a;font-size:13px\">")
+                                .append(escapeHtml(timeText)).append("</div>");
+                    }
+                    if (!roleText.isBlank()) {
+                        detail.append("<div style=\"margin-top:2px;color:#475569;font-size:12px\">Vị trí: <strong>")
+                                .append(escapeHtml(roleText)).append("</strong></div>");
+                    }
+                    if (!noteText.isBlank()) {
+                        detail.append("<div style=\"margin-top:3px;color:#64748b;font-size:11px;font-style:italic\">Ghi chú: ")
+                                .append(escapeHtml(noteText)).append("</div>");
+                    }
+                    detailHtml = detail.toString();
+
+                    plain.append("- ").append(dayName).append(" (").append(dateText).append("): ")
+                            .append(badgeText)
+                            .append(timeText.isBlank() ? "" : " (" + timeText + ")")
+                            .append(roleText.isBlank() ? "" : " - " + roleText)
+                            .append("\n");
+                } else {
+                    badgeStyle = "background:#f1f5f9;color:#64748b;border:1px solid #e2e8f0;";
+                    badgeText = "Nghỉ";
+                    detailHtml = "<span style=\"color:#94a3b8;font-size:12px\">Không có ca phân công</span>";
+                    plain.append("- ").append(dayName).append(" (").append(dateText).append("): Nghỉ\n");
+                }
+
+                rows.append("<tr style=\"background:").append(rowBg).append("\">")
+                        .append("<td style=\"padding:11px 12px;border-bottom:1px solid #e2e8f0;vertical-align:middle;white-space:nowrap\">")
+                        .append("<div style=\"font-weight:700;color:#0f172a;font-size:13px\">").append(escapeHtml(dayName)).append("</div>")
+                        .append("<div style=\"color:#64748b;font-size:12px;margin-top:2px\">").append(escapeHtml(dateText)).append("</div>")
+                        .append("</td>")
+                        .append("<td style=\"padding:11px 10px;border-bottom:1px solid #e2e8f0;vertical-align:middle;white-space:nowrap\">")
+                        .append("<span style=\"display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;")
+                        .append(badgeStyle).append("\">").append(escapeHtml(badgeText)).append("</span>")
+                        .append("</td>")
+                        .append("<td style=\"padding:11px 12px;border-bottom:1px solid #e2e8f0;vertical-align:middle\">")
+                        .append(detailHtml)
+                        .append("</td>")
+                        .append("</tr>");
+            }
+
+            String summaryCard = "<table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" "
+                    + "style=\"background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;margin-bottom:20px\">"
+                    + "<tr><td style=\"padding:14px 18px\">"
+                    + invoiceSummaryRow("Nhân viên", safeEmployee, false)
+                    + invoiceSummaryRow("Chi nhánh", branch, false)
+                    + invoiceSummaryRow("Tuần làm việc", weekLabel, false)
+                    + invoiceSummaryRow("Tổng số ca", safeShifts.size() + " ca", true)
+                    + "</td></tr></table>";
+
+            String scheduleTable = "<table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" "
+                    + "style=\"border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;border-collapse:separate\">"
+                    + "<thead><tr style=\"background:#1e3a8a;color:#ffffff\">"
+                    + "<th align=\"left\" style=\"padding:10px 12px;font-size:11px;text-transform:uppercase;letter-spacing:0.6px\">Ngày</th>"
+                    + "<th align=\"left\" style=\"padding:10px 10px;font-size:11px;text-transform:uppercase;letter-spacing:0.6px\">Ca làm</th>"
+                    + "<th align=\"left\" style=\"padding:10px 12px;font-size:11px;text-transform:uppercase;letter-spacing:0.6px\">Thời gian &amp; Vị trí</th>"
+                    + "</tr></thead><tbody>"
+                    + rows
+                    + "</tbody></table>";
+
+            String content = paragraph("Xin chào " + safeEmployee + ", Quản lý chi nhánh vừa cập nhật lịch phân ca làm việc của bạn. Vui lòng xem chi tiết bên dưới:")
+                    + summaryCard
+                    + scheduleTable
+                    + "<div style=\"margin-top:18px;padding:12px 14px;border-radius:10px;background:#eff6ff;color:#1e40af;font-size:12px;line-height:1.6\">"
+                    + "Vui lòng có mặt trước giờ vào ca <strong>10–15 phút</strong> để bàn giao công việc. Nếu cần đổi ca, hãy liên hệ Quản lý chi nhánh."
+                    + "</div>";
+
+            sendBrandedEmail(
+                    email,
+                    "Lịch ca làm việc tuần " + weekLabel + " - " + branch,
+                    "LỊCH PHÂN CA LÀM VIỆC",
+                    "Lịch ca làm tuần " + weekLabel,
+                    plain.toString(),
+                    branch,
+                    content
+            );
+        } catch (Exception exception) {
+            log.error("Không thể gửi email lịch ca làm tới {}", email, exception);
+        }
+    }
+
+    private String vietnameseDayName(DayOfWeek dayOfWeek) {
+        return switch (dayOfWeek) {
+            case MONDAY -> "Thứ 2";
+            case TUESDAY -> "Thứ 3";
+            case WEDNESDAY -> "Thứ 4";
+            case THURSDAY -> "Thứ 5";
+            case FRIDAY -> "Thứ 6";
+            case SATURDAY -> "Thứ 7";
+            case SUNDAY -> "Chủ nhật";
+        };
+    }
+
+    private String shiftBadgeStyle(String shiftType) {
+        if (shiftType == null) {
+            return "background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;";
+        }
+        String normalized = shiftType.trim().toLowerCase();
+        if (normalized.contains("sáng")) {
+            return "background:#fef3c7;color:#92400e;border:1px solid #fde68a;";
+        }
+        if (normalized.contains("chiều")) {
+            return "background:#dbeafe;color:#1e40af;border:1px solid #bfdbfe;";
+        }
+        if (normalized.contains("đêm") || normalized.contains("tối")) {
+            return "background:#ede9fe;color:#5b21b6;border:1px solid #ddd6fe;";
+        }
+        return "background:#ecfeff;color:#155e75;border:1px solid #a5f3fc;";
     }
 
     private void sendBrandedEmail(

@@ -15,6 +15,7 @@ import lombok.experimental.FieldDefaults;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -66,6 +67,17 @@ public class AmenityController {
                 .code(HttpStatus.OK.value())
                 .message("Cập nhật tiện ích thành công.")
                 .result(amenityService.updateAmenity(id, request))
+                .build());
+    }
+
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasAuthority('ROLE_SUPER_ADMIN')")
+    @Operation(summary = "Xóa tiện ích khi không có phòng nào sử dụng")
+    public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id) {
+        amenityService.deleteAmenity(id);
+        return ResponseEntity.ok(ApiResponse.<Void>builder()
+                .code(HttpStatus.OK.value())
+                .message("Xóa tiện ích thành công.")
                 .build());
     }
 

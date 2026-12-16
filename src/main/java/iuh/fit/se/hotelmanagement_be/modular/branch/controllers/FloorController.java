@@ -92,4 +92,21 @@ public class FloorController {
                 .build());
     }
 
+    @DeleteMapping("/deleteFloor/{floorId}")
+    @PreAuthorize("(hasAuthority('MANAGE_FLOORS') and principal.hotelId != null) or hasAuthority('ROLE_SUPER_ADMIN')")
+    @Operation(summary = "Xóa tầng khi chưa có phòng trực thuộc")
+    public ResponseEntity<ApiResponse<Void>> deleteFloor(
+            @PathVariable String floorId,
+            Authentication authentication
+    ) {
+        Account account = (Account) authentication.getPrincipal();
+        boolean isSuperAdmin = authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_SUPER_ADMIN".equals(authority.getAuthority()));
+        floorService.deleteFloor(floorId, account.getHotelId(), isSuperAdmin);
+        return ResponseEntity.ok(ApiResponse.<Void>builder()
+                .code(HttpStatus.OK.value())
+                .message("Xóa tầng thành công.")
+                .build());
+    }
+
 }

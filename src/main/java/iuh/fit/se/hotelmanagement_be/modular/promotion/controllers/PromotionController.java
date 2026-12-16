@@ -226,7 +226,7 @@ public class PromotionController {
     }
 
 
-    @PreAuthorize("hasAuthority('DELETE_PROMOTION')")
+    @PreAuthorize("hasAnyAuthority('DELETE_PROMOTION', 'MANAGE_PROMOTIONS', 'ROLE_SUPER_ADMIN')")
     @DeleteMapping("/{id}")
     @Operation(summary = "Xóa khuyến mãi (soft delete)")
     public ResponseEntity<ApiResponse<Void>> delete(@PathVariable String id) {

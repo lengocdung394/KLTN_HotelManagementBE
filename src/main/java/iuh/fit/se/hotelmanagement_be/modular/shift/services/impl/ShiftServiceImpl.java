@@ -2,6 +2,7 @@ package iuh.fit.se.hotelmanagement_be.modular.shift.services.impl;
 
 import iuh.fit.se.hotelmanagement_be.modular.auth.entities.Employee;
 import iuh.fit.se.hotelmanagement_be.modular.auth.repositories.EmployeeRepository;
+import iuh.fit.se.hotelmanagement_be.modular.auth.services.impl.EmailService;
 import iuh.fit.se.hotelmanagement_be.modular.branch.entities.Hotel;
 import iuh.fit.se.hotelmanagement_be.modular.branch.repositories.HotelRepository;
 import iuh.fit.se.hotelmanagement_be.modular.shift.entities.ShiftAssignment;
@@ -19,6 +20,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.DayOfWeek;
@@ -42,6 +45,7 @@ public class ShiftServiceImpl implements ShiftService {
     ShiftAssignmentRepository shiftAssignmentRepository;
     EmployeeRepository employeeRepository;
     HotelRepository hotelRepository;
+    EmailService emailService;
 
     @Override
     public List<ShiftAssignmentResponse> getTodayShifts(Long hotelId, LocalDate date) {
@@ -289,6 +293,7 @@ public class ShiftServiceImpl implements ShiftService {
 
         shiftAssignmentRepository.deleteByHotel_IdAndWorkDateBetween(hotelId, editableStart, sunday);
         shiftAssignmentRepository.saveAll(assignments);
+        scheduleWeeklyShiftEmails(hotel, monday, sunday, shiftAssignmentRepository.findByHotelIdAndWorkDateBetween(hotelId, monday, sunday));
         return getWeeklySchedule(hotelId, monday);
     }
 
@@ -364,6 +369,7 @@ public class ShiftServiceImpl implements ShiftService {
 
         shiftAssignmentRepository.deleteByHotel_IdAndWorkDateBetween(hotelId, editableStart, targetSunday);
         shiftAssignmentRepository.saveAll(copiedAssignments);
+        scheduleWeeklyShiftEmails(hotel, targetMonday, targetSunday, shiftAssignmentRepository.findByHotelIdAndWorkDateBetween(hotelId, targetMonday, targetSunday));
         return getWeeklySchedule(hotelId, targetMonday);
     }
 
@@ -374,6 +380,65 @@ public class ShiftServiceImpl implements ShiftService {
             requireEditableDate(assignment.getWorkDate());
             shiftAssignmentRepository.delete(assignment);
         });
+    }
+
+    private void scheduleWeeklyShiftEmails(
+            Hotel hotel,
+            LocalDate weekStart,
+            LocalDate weekEnd,
+            List<ShiftAssignment> weekAssignments
+    ) {
+        if (weekAssignments == null || weekAssignments.isEmpty()) {
+            return;
+        }
+        String hotelName = hotel != null ? hotel.getName() : "Sen Việt";
+        record EmployeeShiftBatch(String email, String fullName, List<EmailService.ShiftEmailEntry> shifts) {}
+        Map<String, EmployeeShiftBatch> batches = new LinkedHashMap<>();
+
+        for (ShiftAssignment assignment : weekAssignments) {
+            Employee emp = assignment.getEmployee();
+            if (emp == null || emp.getId() == null) continue;
+            String empEmail = emp.getAccount() != null ? emp.getAccount().getEmail() : null;
+            if (empEmail == null || empEmail.isBlank()) continue;
+
+            EmployeeShiftBatch batch = batches.computeIfAbsent(
+                    emp.getId(),
+                    ignored -> new EmployeeShiftBatch(empEmail.trim(), emp.getFullName(), new ArrayList<>())
+            );
+            batch.shifts().add(new EmailService.ShiftEmailEntry(
+                    assignment.getWorkDate(),
+                    assignment.getShiftType(),
+                    assignment.getShiftTime(),
+                    assignment.getRole(),
+                    assignment.getNote()
+            ));
+        }
+
+        if (batches.isEmpty()) {
+            return;
+        }
+
+        Runnable sendAll = () -> batches.values().forEach(batch ->
+                emailService.sendWeeklyShiftScheduleEmail(
+                        batch.email(),
+                        batch.fullName(),
+                        hotelName,
+                        weekStart,
+                        weekEnd,
+                        batch.shifts()
+                )
+        );
+
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    sendAll.run();
+                }
+            });
+        } else {
+            sendAll.run();
+        }
     }
 
     private LocalDate today() {

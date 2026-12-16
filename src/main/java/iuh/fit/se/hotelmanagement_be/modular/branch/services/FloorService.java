@@ -11,4 +11,5 @@ public interface FloorService {
     List<FloorResponse> getAllFloors(Long hotelId);
     FloorResponse createFloor(FloorCreateRequest request, Long hotelId);
     FloorResponse updateFloor(String floorId, FloorUpdateRequest request, Long hotelId, boolean isSuperAdmin);
+    void deleteFloor(String floorId, Long hotelId, boolean isSuperAdmin);
 }

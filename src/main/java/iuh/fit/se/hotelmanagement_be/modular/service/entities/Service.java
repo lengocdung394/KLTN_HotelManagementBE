@@ -40,6 +40,9 @@ public class Service {
     @Builder.Default
     Boolean active = true;
 
+    @Builder.Default
+    Boolean deleted = false;
+
     // Chi nhánh áp dụng (nếu null = áp dụng cho tất cả chi nhánh)
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "hotel_id")

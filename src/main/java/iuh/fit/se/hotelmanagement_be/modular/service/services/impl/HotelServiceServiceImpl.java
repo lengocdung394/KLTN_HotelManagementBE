@@ -71,6 +71,7 @@ public class HotelServiceServiceImpl implements HotelServiceService {
         }
 
         return list.stream()
+                .filter(s -> !Boolean.TRUE.equals(s.getDeleted()))
                 .filter(s -> activeOnly == null || !activeOnly || Boolean.TRUE.equals(s.getActive()))
                 .filter(s -> category == null || category.isBlank() || (s.getCategory() != null && s.getCategory().equalsIgnoreCase(category.trim())))
                 .map(this::toResponse)
@@ -210,11 +211,13 @@ public class HotelServiceServiceImpl implements HotelServiceService {
     public void deleteService(String id) {
         Service service = findOrThrow(id);
         assertCanManageService(service);
-        Boolean oldActive = service.getActive();
-        service.setActive(false);
+        if (Boolean.TRUE.equals(service.getActive())) {
+            throw new IllegalStateException("Không thể xóa dịch vụ đang hoạt động. Hãy tạm ngưng dịch vụ trước khi xóa.");
+        }
+        service.setDeleted(true);
         Service savedService = serviceRepository.save(service);
         Map<String, String> changes = new LinkedHashMap<>();
-        addChange(changes, "Trạng thái", oldActive, savedService.getActive());
+        addChange(changes, "Trạng thái", "Tạm ngưng", "Đã xóa");
         publishServiceUpdate(savedService, toResponse(savedService), changes);
     }
 

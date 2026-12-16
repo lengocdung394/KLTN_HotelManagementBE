@@ -23,4 +23,6 @@ public interface RoomTypeBedRepository extends JpaRepository<RoomBed, Long> {
 
     boolean deleteByRoomId(String roomId);
     List<RoomBed> findByRoom_Id(String roomId);
+
+    boolean existsByBedType_Id(Long bedTypeId);
 }

@@ -13,5 +13,7 @@ public interface BedTypeService {
 
     BedTypeGetAllResponse update(Long id, BedTypeRequest request);
 
+    void delete(Long id);
+
     List<BedTypeGetAllResponse> importAll(List<BedTypeRequest> requests);
 }

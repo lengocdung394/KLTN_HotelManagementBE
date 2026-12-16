@@ -42,6 +42,7 @@ public class BuildingFloorSocketEmitter {
             boolean isSuperAdmin
     ) {
         boolean created = isCreateAction(action);
+        boolean deleted = isDeleteAction(action);
 
         emit(
                 hotelId,
@@ -52,10 +53,12 @@ public class BuildingFloorSocketEmitter {
                 created
                         ? NotificationType.BUILDING_CREATED
                         : NotificationType.BUILDING_UPDATED,
-                created ? "Tòa nhà mới" : "Tòa nhà được cập nhật",
+                created ? "Tòa nhà mới" : (deleted ? "Tòa nhà vừa bị xóa" : "Tòa nhà được cập nhật"),
                 created
                         ? "Một tòa nhà mới vừa được thêm vào chi nhánh."
-                        : "Thông tin tòa nhà tại chi nhánh vừa được cập nhật.",
+                        : (deleted
+                                ? "Một tòa nhà tại chi nhánh vừa bị xóa."
+                                : "Thông tin tòa nhà tại chi nhánh vừa được cập nhật."),
                 getReferenceId(building),
                 isSuperAdmin
         );
@@ -76,6 +79,7 @@ public class BuildingFloorSocketEmitter {
             boolean isSuperAdmin
     ) {
         boolean created = isCreateAction(action);
+        boolean deleted = isDeleteAction(action);
 
         emit(
                 hotelId,
@@ -86,13 +90,19 @@ public class BuildingFloorSocketEmitter {
                 created
                         ? NotificationType.FLOOR_CREATED
                         : NotificationType.FLOOR_UPDATED,
-                created ? "Tầng mới" : "Tầng được cập nhật",
+                created ? "Tầng mới" : (deleted ? "Tầng vừa bị xóa" : "Tầng được cập nhật"),
                 created
                         ? "Một tầng mới vừa được thêm vào tòa nhà."
-                        : "Thông tin tầng trong tòa nhà vừa được cập nhật.",
+                        : (deleted
+                                ? "Một tầng trong tòa nhà vừa bị xóa."
+                                : "Thông tin tầng trong tòa nhà vừa được cập nhật."),
                 getReferenceId(floor),
                 isSuperAdmin
         );
+    }
+
+    private boolean isDeleteAction(String action) {
+        return action != null && ("DELETE".equalsIgnoreCase(action) || "DELETED".equalsIgnoreCase(action));
     }
 
     private void emit(

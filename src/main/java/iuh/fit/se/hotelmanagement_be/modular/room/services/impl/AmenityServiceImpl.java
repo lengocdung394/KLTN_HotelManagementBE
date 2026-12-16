@@ -1,6 +1,8 @@
 package iuh.fit.se.hotelmanagement_be.modular.room.services.impl;
 
 import com.corundumstudio.socketio.SocketIOServer;
+import iuh.fit.se.hotelmanagement_be.exception.AppException;
+import iuh.fit.se.hotelmanagement_be.exception.ErrorCode;
 import iuh.fit.se.hotelmanagement_be.modular.room.entities.Amenity;
 import iuh.fit.se.hotelmanagement_be.modular.room.repositories.AmenityRepository;
 import iuh.fit.se.hotelmanagement_be.modular.room.repositories.RoomRepository;
@@ -17,8 +19,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.text.Normalizer;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 @Slf4j
 @Service
@@ -31,18 +35,12 @@ public class AmenityServiceImpl implements AmenityService {
 
     @Override
     public List<AmenityGetAllResponse> getAllAmenities() {
-        // 1. Lấy danh sách Entity từ DB
         List<Amenity> amenities = amenityRepository.findAll();
+        Set<Long> usedAmenityIds = new HashSet<>(roomRepository.findUsedAmenityIds());
 
-        // 2. Chuyển đổi từ Entity sang Response DTO (Phải làm bước này để hết lỗi)
-        return amenities.stream().map(amenity -> {
-            return AmenityGetAllResponse.builder()
-                    .id(amenity.getId())          // Lấy ID của amenity
-                    .name(amenity.getName())      // Lấy tên amenity
-                    .price(amenity.getPrice())    // Lấy giá amenity
-                    // Thêm các trường khác nếu trong AmenityGetAllResponse có cấu hình thêm
-                    .build();
-        }).toList();
+        return amenities.stream()
+                .map(amenity -> toResponse(amenity, usedAmenityIds.contains(amenity.getId())))
+                .toList();
     }
 
     @Override
@@ -64,7 +62,7 @@ public class AmenityServiceImpl implements AmenityService {
         amenity.setPrice(request.getPrice());
         Amenity saved = amenityRepository.save(amenity);
         publishAmenityUpdate(saved);
-        return toResponse(saved);
+        return toResponse(saved, roomRepository.existsByAmenities_Id(id));
     }
 
     @Override
@@ -73,7 +71,7 @@ public class AmenityServiceImpl implements AmenityService {
         Amenity amenity = amenityRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy tiện ích."));
         if (roomRepository.existsByAmenities_Id(id)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Không thể xóa tiện ích vì đang có phòng sử dụng.");
+            throw new AppException(ErrorCode.AMENITY_IN_USE);
         }
         amenityRepository.delete(amenity);
         publishAmenityUpdate(amenity);
@@ -98,10 +96,15 @@ public class AmenityServiceImpl implements AmenityService {
     }
 
     private AmenityGetAllResponse toResponse(Amenity amenity) {
+        return toResponse(amenity, false);
+    }
+
+    private AmenityGetAllResponse toResponse(Amenity amenity, boolean inUse) {
         return AmenityGetAllResponse.builder()
                 .id(amenity.getId())
                 .name(amenity.getName())
                 .price(amenity.getPrice())
+                .inUse(inUse)
                 .build();
     }
 

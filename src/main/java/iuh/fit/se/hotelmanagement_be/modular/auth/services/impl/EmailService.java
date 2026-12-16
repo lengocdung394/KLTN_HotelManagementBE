@@ -14,6 +14,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.math.BigDecimal;
+import java.security.SecureRandom;
 import java.text.NumberFormat;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -177,6 +178,18 @@ public class EmailService {
                 + paragraph("Liên kết chỉ sử dụng một lần và sẽ hết hạn sau 30 phút. Nếu bạn không yêu cầu, hãy bỏ qua email này.");
         sendBrandedEmail(email, subject, "BẢO MẬT TÀI KHOẢN", "Đặt lại mật khẩu", plain,
                 "Sen Việt", content);
+    }
+
+    private static final String TEMP_PASSWORD_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+    private static final int TEMP_PASSWORD_LENGTH = 8;
+    private static final SecureRandom TEMP_PASSWORD_RANDOM = new SecureRandom();
+
+    public static String generateTemporaryPassword() {
+        StringBuilder password = new StringBuilder(TEMP_PASSWORD_LENGTH);
+        for (int i = 0; i < TEMP_PASSWORD_LENGTH; i++) {
+            password.append(TEMP_PASSWORD_CHARS.charAt(TEMP_PASSWORD_RANDOM.nextInt(TEMP_PASSWORD_CHARS.length())));
+        }
+        return password.toString();
     }
 
     public void sendTemporaryPasswordEmail(String email, String temporaryPassword) {

@@ -24,8 +24,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.security.SecureRandom;
-import java.util.Base64;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -37,7 +35,6 @@ import java.util.stream.Collectors;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class SuperAdminAccountServiceImpl implements SuperAdminAccountService {
 
-    private static final SecureRandom PASSWORD_RESET_RANDOM = new SecureRandom();
     private static final Set<String> STAFF_ROLES = Set.of(
             "ROLE_ADMIN", "ROLE_MANAGER", "ROLE_EMPLOYEE");
     AccountRepository accountRepository;
@@ -288,9 +285,7 @@ public class SuperAdminAccountServiceImpl implements SuperAdminAccountService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Tài khoản chưa có email để nhận mật khẩu mới.");
         }
-        byte[] passwordBytes = new byte[24];
-        PASSWORD_RESET_RANDOM.nextBytes(passwordBytes);
-        String temporaryPassword = Base64.getUrlEncoder().withoutPadding().encodeToString(passwordBytes);
+        String temporaryPassword = EmailService.generateTemporaryPassword();
         account.setPassword(passwordEncoder.encode(temporaryPassword));
         accountRepository.save(account);
         emailService.sendTemporaryPasswordEmail(account.getEmail(), temporaryPassword);

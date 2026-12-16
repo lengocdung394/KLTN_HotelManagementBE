@@ -30,8 +30,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.security.SecureRandom;
-import java.util.Base64;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -50,8 +48,6 @@ public class EmployeeServiceImpl implements EmployeeService {
     NotificationService notificationService;
     CustomerSocketEmitter customerSocketEmitter;
     EmailService emailService;
-
-    private static final SecureRandom PASSWORD_RESET_RANDOM = new SecureRandom();
 
     // Sử dụng khi quản lí tạo tài khoản cho nhân viên (kèm theo thông tin cá nhân)
     @Transactional
@@ -326,9 +322,7 @@ public class EmployeeServiceImpl implements EmployeeService {
         if (account == null || account.getEmail() == null || account.getEmail().isBlank()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Tài khoản chưa có email để nhận mật khẩu mới.");
         }
-        byte[] passwordBytes = new byte[24];
-        PASSWORD_RESET_RANDOM.nextBytes(passwordBytes);
-        String temporaryPassword = Base64.getUrlEncoder().withoutPadding().encodeToString(passwordBytes);
+        String temporaryPassword = EmailService.generateTemporaryPassword();
         account.setPassword(passwordEncoder.encode(temporaryPassword));
         accountRepository.save(account);
         emailService.sendTemporaryPasswordEmail(account.getEmail(), temporaryPassword);

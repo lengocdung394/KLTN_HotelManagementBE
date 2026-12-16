@@ -13,6 +13,7 @@ RUN ./gradlew --no-daemon bootJar \
 FROM eclipse-temurin:17-jre-jammy
 
 WORKDIR /app
+ENV TZ=Asia/Ho_Chi_Minh
 
 COPY --from=build /app/app.jar ./app.jar
 

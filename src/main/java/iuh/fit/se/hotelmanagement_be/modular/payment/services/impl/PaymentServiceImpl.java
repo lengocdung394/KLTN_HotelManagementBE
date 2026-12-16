@@ -152,7 +152,7 @@ public class PaymentServiceImpl implements PaymentService {
                 throw new AppException(ErrorCode.ORDER_NOT_OPEN);
             }
             expiredAt = booking.getCreatedAt().plusMinutes(5)
-                    .atZone(ZoneId.systemDefault())
+                    .atZone(ZoneId.of("Asia/Ho_Chi_Minh"))
                     .toEpochSecond();
             if (expiredAt <= now) {
                 throw new AppException(ErrorCode.ORDER_NOT_OPEN);

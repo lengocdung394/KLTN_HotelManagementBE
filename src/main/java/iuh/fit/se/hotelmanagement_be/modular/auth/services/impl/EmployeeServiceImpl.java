@@ -23,11 +23,15 @@ import jakarta.transaction.Transactional;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
+import java.security.SecureRandom;
+import java.util.Base64;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -45,6 +49,9 @@ public class EmployeeServiceImpl implements EmployeeService {
     CloudinaryService cloudinaryService;
     NotificationService notificationService;
     CustomerSocketEmitter customerSocketEmitter;
+    EmailService emailService;
+
+    private static final SecureRandom PASSWORD_RESET_RANDOM = new SecureRandom();
 
     // Sử dụng khi quản lí tạo tài khoản cho nhân viên (kèm theo thông tin cá nhân)
     @Transactional
@@ -172,36 +179,8 @@ public class EmployeeServiceImpl implements EmployeeService {
     @Transactional
     @Override
     public EmployeeResponse updateEmployee(String id, UserRegisterRequest dto, MultipartFile avatarFile, Account currentAccount) {
-        Set<String> updaterRoles = currentAccount.getRoles().stream()
-                .map(Role::getCode)
-                .collect(Collectors.toSet());
-        boolean isBranchAdmin = updaterRoles.contains("ROLE_ADMIN");
-        boolean isManager = updaterRoles.contains("ROLE_MANAGER");
-        if (!isManager && !isBranchAdmin) {
-            throw new AccessDeniedException("Chỉ Quản lý chi nhánh hoặc Admin chi nhánh được cập nhật nhân viên.");
-        }
-
-        Employee emp = employeeRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy nhân viên có ID: " + id));
-        Long currentHotelId = currentAccount.getHotelId();
-        if (currentHotelId == null || emp.getHotel() == null || !currentHotelId.equals(emp.getHotel().getId())) {
-            throw new AccessDeniedException("Bạn chỉ được cập nhật nhân sự thuộc chi nhánh của mình.");
-        }
-        Set<String> targetRoles = emp.getAccount() == null
-                ? Set.of()
-                : emp.getAccount().getRoles().stream()
-                        .map(Role::getCode)
-                        .collect(Collectors.toSet());
-        if (targetRoles.contains("ROLE_ADMIN")) {
-            throw new AccessDeniedException("Không thể cập nhật tài khoản Admin chi nhánh.");
-        }
-        if (targetRoles.contains("ROLE_MANAGER")) {
-            if (!isBranchAdmin) {
-                throw new AccessDeniedException("Chỉ Admin chi nhánh được cập nhật tài khoản Quản lý.");
-            }
-        } else if (!targetRoles.contains("ROLE_EMPLOYEE")) {
-            throw new AccessDeniedException("Chỉ có thể cập nhật tài khoản nhân sự thuộc chi nhánh.");
-        }
+        Employee emp = resolveAuthorizedTargetEmployee(id, currentAccount, "cập nhật");
+        Set<String> targetRoles = roleCodesOf(emp.getAccount());
 
         // Kiểm tra trùng SĐT nếu thay đổi
         if (dto.getPhone() != null && !dto.getPhone().isBlank() && !dto.getPhone().equals(emp.getPhone())) {
@@ -337,6 +316,59 @@ public class EmployeeServiceImpl implements EmployeeService {
         } else if (request.getConfirmPassword() != null && !request.getConfirmPassword().isBlank()) {
             throw new RuntimeException("Vui lòng nhập mật khẩu mới.");
         }
+    }
+
+    @Override
+    @Transactional
+    public void resetEmployeePassword(String id, Account currentAccount) {
+        Employee emp = resolveAuthorizedTargetEmployee(id, currentAccount, "cấp lại mật khẩu");
+        Account account = emp.getAccount();
+        if (account == null || account.getEmail() == null || account.getEmail().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Tài khoản chưa có email để nhận mật khẩu mới.");
+        }
+        byte[] passwordBytes = new byte[24];
+        PASSWORD_RESET_RANDOM.nextBytes(passwordBytes);
+        String temporaryPassword = Base64.getUrlEncoder().withoutPadding().encodeToString(passwordBytes);
+        account.setPassword(passwordEncoder.encode(temporaryPassword));
+        accountRepository.save(account);
+        emailService.sendTemporaryPasswordEmail(account.getEmail(), temporaryPassword);
+    }
+
+    private Employee resolveAuthorizedTargetEmployee(String id, Account currentAccount, String actionLabel) {
+        Set<String> updaterRoles = roleCodesOf(currentAccount);
+        boolean isBranchAdmin = updaterRoles.contains("ROLE_ADMIN");
+        boolean isManager = updaterRoles.contains("ROLE_MANAGER");
+        if (!isManager && !isBranchAdmin) {
+            throw new AccessDeniedException("Chỉ Quản lý chi nhánh hoặc Admin chi nhánh được " + actionLabel + " nhân viên.");
+        }
+
+        Employee emp = employeeRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy nhân viên có ID: " + id));
+        Long currentHotelId = currentAccount.getHotelId();
+        if (currentHotelId == null || emp.getHotel() == null || !currentHotelId.equals(emp.getHotel().getId())) {
+            throw new AccessDeniedException("Bạn chỉ được " + actionLabel + " nhân sự thuộc chi nhánh của mình.");
+        }
+        Set<String> targetRoles = roleCodesOf(emp.getAccount());
+        if (targetRoles.contains("ROLE_ADMIN")) {
+            throw new AccessDeniedException("Không thể " + actionLabel + " tài khoản Admin chi nhánh.");
+        }
+        if (targetRoles.contains("ROLE_MANAGER")) {
+            if (!isBranchAdmin) {
+                throw new AccessDeniedException("Chỉ Admin chi nhánh được " + actionLabel + " tài khoản Quản lý.");
+            }
+        } else if (!targetRoles.contains("ROLE_EMPLOYEE")) {
+            throw new AccessDeniedException("Chỉ có thể " + actionLabel + " tài khoản nhân sự thuộc chi nhánh.");
+        }
+        return emp;
+    }
+
+    private Set<String> roleCodesOf(Account account) {
+        if (account == null || account.getRoles() == null) {
+            return Set.of();
+        }
+        return account.getRoles().stream()
+                .map(Role::getCode)
+                .collect(Collectors.toSet());
     }
 
     private EmployeeResponse toEmployeeResponse(Employee emp) {

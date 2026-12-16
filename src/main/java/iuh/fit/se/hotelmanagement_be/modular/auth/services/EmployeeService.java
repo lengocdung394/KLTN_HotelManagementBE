@@ -23,5 +23,7 @@ public interface EmployeeService {
 
     EmployeeResponse updateEmployee(String id, UserRegisterRequest dto, MultipartFile avatarFile, Account currentAccount);
 
+    void resetEmployeePassword(String id, Account currentAccount);
+
     EmployeeResponse updateMyProfile(EmployeeProfileUpdateRequest request, Account currentAccount);
 }

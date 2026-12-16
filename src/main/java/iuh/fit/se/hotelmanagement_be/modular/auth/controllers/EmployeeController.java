@@ -168,4 +168,18 @@ public class EmployeeController {
                 .result(result)
                 .build());
     }
+
+    @Operation(summary = "Cấp lại mật khẩu mới cho nhân viên và gửi qua email")
+    @PostMapping("/{id}/password-reset")
+    @PreAuthorize("hasAnyAuthority('ROLE_MANAGER', 'ROLE_ADMIN')")
+    public ResponseEntity<ApiResponse<Void>> resetEmployeePassword(
+            @PathVariable("id") String id,
+            @AuthenticationPrincipal Account currentAccount
+    ) {
+        userService.resetEmployeePassword(id, currentAccount);
+        return ResponseEntity.ok(ApiResponse.<Void>builder()
+                .code(200)
+                .message("Mật khẩu mới đã được gửi đến email của nhân viên.")
+                .build());
+    }
 }

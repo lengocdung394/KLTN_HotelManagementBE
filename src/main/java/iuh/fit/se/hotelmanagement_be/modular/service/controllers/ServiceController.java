@@ -103,7 +103,7 @@ public class ServiceController {
                 .build());
     }
 
-    @PreAuthorize("hasAuthority('DELETE_SERVICE')")
+    @PreAuthorize("hasAnyAuthority('DELETE_SERVICE', 'MANAGE_SERVICES', 'ROLE_SUPER_ADMIN')")
     @DeleteMapping("/{id}")
     @Operation(summary = "Ẩn / Xóa dịch vụ khách sạn")
     @SecurityRequirement(name = "bearerAuth")

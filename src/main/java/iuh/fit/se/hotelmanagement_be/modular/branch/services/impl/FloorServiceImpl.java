@@ -11,6 +11,7 @@ import iuh.fit.se.hotelmanagement_be.modular.branch.requests.FloorUpdateRequest;
 import iuh.fit.se.hotelmanagement_be.modular.branch.responses.BuildingResponse;
 import iuh.fit.se.hotelmanagement_be.modular.branch.responses.FloorResponse;
 import iuh.fit.se.hotelmanagement_be.modular.branch.services.FloorService;
+import iuh.fit.se.hotelmanagement_be.modular.room.repositories.RoomRepository;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -31,6 +32,7 @@ import java.util.stream.Collectors;
 public class FloorServiceImpl implements FloorService {
     FloorRepository floorRepository;
     BuildingRepository buildingRepository;
+    RoomRepository roomRepository;
     BuildingFloorSocketEmitter buildingFloorSocketEmitter;
 
     @Override
@@ -176,6 +178,49 @@ public class FloorServiceImpl implements FloorService {
         }
 
         return response;
+    }
+
+    @Override
+    @Transactional
+    public void deleteFloor(String floorId, Long hotelId, boolean isSuperAdmin) {
+        if (!isSuperAdmin && hotelId == null) {
+            throw new AppException(ErrorCode.MANAGER_HOTEL_NOT_ASSIGNED);
+        }
+        if (floorId == null || floorId.isBlank()) {
+            throw new AppException(ErrorCode.FLOOR_NOT_FOUND);
+        }
+
+        Floor floor = isSuperAdmin
+                ? floorRepository.findById(floorId)
+                .orElseThrow(() -> new AppException(ErrorCode.FLOOR_NOT_FOUND))
+                : floorRepository.findByIdAndBuilding_Hotel_Id(floorId, hotelId)
+                .orElseThrow(() -> new AppException(ErrorCode.FLOOR_NOT_FOUND));
+
+        if (roomRepository.existsByFloorId(floor.getId())) {
+            throw new AppException(ErrorCode.FLOOR_HAS_ROOMS);
+        }
+
+        Building building = floor.getBuilding();
+        Long buildingHotelId = building.getHotel().getId();
+        Map<String, Object> eventData = Map.of(
+                "id", floor.getId(),
+                "floorNumber", floor.getFloorNumber(),
+                "building", Map.of(
+                        "id", building.getId(),
+                        "name", building.getName()
+                )
+        );
+
+        floorRepository.delete(floor);
+
+        emitAfterCommit(() ->
+                buildingFloorSocketEmitter.emitFloorChanged(
+                        buildingHotelId,
+                        "DELETED",
+                        eventData,
+                        isSuperAdmin
+                )
+        );
     }
 
     private void emitAfterCommit(Runnable emit) {

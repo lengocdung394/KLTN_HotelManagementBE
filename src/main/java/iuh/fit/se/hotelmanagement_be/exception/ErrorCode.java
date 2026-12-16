@@ -102,6 +102,7 @@ public enum ErrorCode {
     FLOOR_ALREADY_EXISTS(4031, "Tầng này đã tồn tại trong tòa nhà", HttpStatus.BAD_REQUEST),
     FLOOR_NUMBER_ALREADY_EXISTS(4032, "Số tầng này đã tồn tại", HttpStatus.BAD_REQUEST),
     FLOOR_NOT_FOUND(4033, " Không tìm thấy thông tin tầng", HttpStatus.NOT_FOUND),
+    FLOOR_HAS_ROOMS(4034, "Không thể xóa tầng vì vẫn còn phòng trực thuộc", HttpStatus.BAD_REQUEST),
 
 
     // ==========================================

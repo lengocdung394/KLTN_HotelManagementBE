@@ -114,7 +114,7 @@ public class ChatbotBookingServiceImpl implements ChatbotBookingService {
                     .numAdults(roomAdults)
                     .numChildren(roomChildren)
                     .numInfants(0)
-                    .serviceRequests(serviceRequests)
+                    .serviceRequests(i == 0 ? serviceRequests : List.of())
                     .build());
         }
 

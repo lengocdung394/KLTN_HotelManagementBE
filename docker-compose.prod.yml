@@ -57,7 +57,7 @@ services:
     volumes:
       - ai_chroma_data:/app/chroma_data
     cpus: 0.5
-    mem_limit: 640m
+    mem_limit: 768m
 
   db:
     image: postgres:16-alpine

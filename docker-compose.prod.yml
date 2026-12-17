@@ -53,6 +53,7 @@ services:
       DB_USER: ${DB_USERNAME:?Set DB_USERNAME in .env}
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       GEMINI_API_KEY: ${GEMINI_API_KEY:?Set GEMINI_API_KEY in .env}
+      BACKEND_URL: http://backend:8081
       CHROMA_PERSIST_DIR: /app/chroma_data
     volumes:
       - ai_chroma_data:/app/chroma_data

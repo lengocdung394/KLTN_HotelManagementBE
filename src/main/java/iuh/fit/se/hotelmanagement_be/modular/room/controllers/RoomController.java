@@ -130,8 +130,8 @@ public class RoomController {
         }
         return roomService.getAvailableRoomsByHotelId(
                 hotelId,
-                checkIn.atStartOfDay(),
-                checkOut.atStartOfDay());
+                checkIn.atTime(14, 0),
+                checkOut.atTime(12, 0));
     }
 
     // quan li & supper admin

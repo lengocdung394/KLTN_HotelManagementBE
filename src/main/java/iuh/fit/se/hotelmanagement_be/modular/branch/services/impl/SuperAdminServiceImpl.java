@@ -18,6 +18,7 @@ import iuh.fit.se.hotelmanagement_be.modular.branch.entities.BranchRoomPolicy;
 import iuh.fit.se.hotelmanagement_be.modular.branch.entities.Hotel;
 import iuh.fit.se.hotelmanagement_be.modular.branch.repositories.*;
 import iuh.fit.se.hotelmanagement_be.modular.branch.requests.SuperAdminCreateBranchRequest;
+import iuh.fit.se.hotelmanagement_be.modular.branch.requests.SuperAdminUpdateBranchRequest;
 import iuh.fit.se.hotelmanagement_be.modular.branch.responses.SuperAdminBranchDetailResponse;
 import iuh.fit.se.hotelmanagement_be.modular.branch.responses.SuperAdminBranchSummaryResponse;
 import iuh.fit.se.hotelmanagement_be.modular.branch.services.SuperAdminService;
@@ -332,24 +333,55 @@ public class SuperAdminServiceImpl implements SuperAdminService {
     }
 
 
-    private void inValidation(SuperAdminCreateBranchRequest request) {
-
-        // 1. Kiểm tra rỗng và định dạng cơ bản
-        if (request.getName() == null || request.getName().trim().isEmpty()) {
+    @Override
+    @Transactional
+    public SuperAdminBranchSummaryResponse updateBranch(Long hotelId, SuperAdminUpdateBranchRequest request) {
+        Hotel hotel = hotelRepository.findById(hotelId)
+                .orElseThrow(() -> new AppException(ErrorCode.HOTEL_NOT_FOUND));
+        if (request == null) {
             throw new AppException(ErrorCode.INVALID_BRANCH_NAME);
         }
+        String name = request.getName() == null ? "" : request.getName().trim();
+        String address = request.getAddress() == null ? "" : request.getAddress().trim();
+        String phone = request.getPhone() == null ? "" : request.getPhone().trim();
+        validateBranchBasicFields(name, address, phone, request.getProvinceName());
+        String provinceName = VietnamProvinceCatalog.canonicalName(request.getProvinceName())
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_PROVINCE_NAME));
 
-        if (request.getAddress() == null || request.getAddress().trim().isEmpty()) {
+        if (hotelRepository.existsByNameAndIdNot(name, hotelId)) {
+            throw new AppException(ErrorCode.BRANCH_EXISTED);
+        }
+        if (hotelRepository.existsByPhoneAndIdNot(phone, hotelId)) {
+            throw new AppException(ErrorCode.PHONE_EXISTED);
+        }
+        if (hotelRepository.existsByAddressAndIdNot(address, hotelId)) {
+            throw new AppException(ErrorCode.ADDRESS_EXISTED);
+        }
+
+        hotel.setName(name);
+        hotel.setAddress(address);
+        hotel.setPhone(phone);
+        hotel.setProvinceName(provinceName);
+        return summarizeBranch(hotelRepository.save(hotel));
+    }
+
+    private void validateBranchBasicFields(String name, String address, String phone, String provinceName) {
+        if (name == null || name.trim().isEmpty()) {
+            throw new AppException(ErrorCode.INVALID_BRANCH_NAME);
+        }
+        if (address == null || address.trim().isEmpty()) {
             throw new AppException(ErrorCode.INVALID_ADDRESS);
         }
-
-        if (request.getPhone() == null || !request.getPhone().matches("^0[0-9]{9,10}$")) {
+        if (phone == null || !phone.matches("^0[0-9]{9,10}$")) {
             throw new AppException(ErrorCode.INVALID_PHONE);
         }
-
-        if (request.getProvinceName() == null || request.getProvinceName().trim().isEmpty()) {
+        if (provinceName == null || provinceName.trim().isEmpty()) {
             throw new AppException(ErrorCode.INVALID_PROVINCE_NAME);
         }
+    }
+
+    private void inValidation(SuperAdminCreateBranchRequest request) {
+        validateBranchBasicFields(request.getName(), request.getAddress(), request.getPhone(), request.getProvinceName());
 
 
         // --- 2. KIỂM TRA TRÙNG LẶP TRONG DATABASE ---

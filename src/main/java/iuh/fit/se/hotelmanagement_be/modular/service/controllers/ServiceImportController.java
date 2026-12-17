@@ -37,6 +37,9 @@ public class ServiceImportController {
         boolean isSuperAdmin = authentication.getAuthorities().stream()
                 .anyMatch(authority -> authority.getAuthority().equals("ROLE_SUPER_ADMIN"));
         Long targetHotelId = isSuperAdmin ? hotelId : account.getHotelId();
+        if (!isSuperAdmin && targetHotelId == null) {
+            throw new IllegalArgumentException("Tài khoản chưa được gán chi nhánh.");
+        }
         String taskId = serviceImportService.startAsyncUrlImport(request, targetHotelId);
         return ResponseEntity.ok(Map.of(
                 "success", true,

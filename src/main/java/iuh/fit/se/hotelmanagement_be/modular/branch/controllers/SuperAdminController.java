@@ -2,6 +2,7 @@ package iuh.fit.se.hotelmanagement_be.modular.branch.controllers;
 
 import iuh.fit.se.hotelmanagement_be.modular.branch.requests.BranchRoomPolicyRequest;
 import iuh.fit.se.hotelmanagement_be.modular.branch.requests.SuperAdminCreateBranchRequest;
+import iuh.fit.se.hotelmanagement_be.modular.branch.requests.SuperAdminUpdateBranchRequest;
 import iuh.fit.se.hotelmanagement_be.modular.branch.responses.SuperAdminBranchDetailResponse;
 import iuh.fit.se.hotelmanagement_be.modular.branch.responses.SuperAdminBranchSummaryResponse;
 import iuh.fit.se.hotelmanagement_be.modular.branch.services.SuperAdminService;
@@ -46,6 +47,15 @@ public class SuperAdminController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response(
                 superAdminService.createBranch(request),
                 "Tạo chi nhánh thành công."));
+    }
+
+    @PutMapping("/branches/{hotelId}")
+    public ResponseEntity<ApiResponse<SuperAdminBranchSummaryResponse>> updateBranch(
+            @PathVariable Long hotelId,
+            @RequestBody SuperAdminUpdateBranchRequest request) {
+        return ResponseEntity.ok(response(
+                superAdminService.updateBranch(hotelId, request),
+                "Cập nhật chi nhánh thành công."));
     }
 
     @GetMapping("/branches/{hotelId}")

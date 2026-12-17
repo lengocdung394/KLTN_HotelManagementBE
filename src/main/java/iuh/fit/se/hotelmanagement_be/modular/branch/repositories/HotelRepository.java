@@ -14,6 +14,9 @@ public interface HotelRepository  extends JpaRepository<Hotel, Long> {
     List<Hotel> findAllByProvinceName(String provinceName);
     boolean existsByPhone(String phone);
     boolean existsByAddress(String address);
+    boolean existsByNameAndIdNot(String name, Long id);
+    boolean existsByPhoneAndIdNot(String phone, Long id);
+    boolean existsByAddressAndIdNot(String address, Long id);
 
     @Query("select distinct hotel from Hotel hotel left join fetch hotel.roomPolicies")
     List<Hotel> findAllWithPublicDetails();

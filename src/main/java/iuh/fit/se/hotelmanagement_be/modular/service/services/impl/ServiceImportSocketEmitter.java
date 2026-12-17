@@ -27,20 +27,29 @@ public class ServiceImportSocketEmitter {
             String message,
             String status,
             boolean completed) {
+        Map<String, Object> payload = hotelId == null
+                ? Map.of(
+                        "taskId", taskId,
+                        "percent", percent,
+                        "message", message,
+                        "status", status,
+                        "completed", completed
+                )
+                : Map.of(
+                        "hotelId", hotelId,
+                        "taskId", taskId,
+                        "percent", percent,
+                        "message", message,
+                        "status", status,
+                        "completed", completed
+                );
         if (hotelId == null) {
-            log.warn("Cannot emit service import progress without hotelId (taskId={})", taskId);
+            socketIOServer.getRoomOperations("super_admin_accounts")
+                    .sendEvent("service_import_progress", payload);
             return;
         }
 
         String roomName = "hotel_" + hotelId;
-        Map<String, Object> payload = Map.of(
-                "hotelId", hotelId,
-                "taskId", taskId,
-                "percent", percent,
-                "message", message,
-                "status", status,
-                "completed", completed
-        );
         if (completed) {
             boolean succeeded = "SUCCESS".equalsIgnoreCase(status);
             notificationService.createAndPublish(

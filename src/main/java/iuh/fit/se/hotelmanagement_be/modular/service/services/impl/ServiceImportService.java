@@ -43,9 +43,6 @@ public class ServiceImportService {
         if (request == null || request.getServices() == null || request.getServices().isEmpty()) {
             throw new IllegalArgumentException("Không có dữ liệu dịch vụ để nhập.");
         }
-        if (hotelId == null) {
-            throw new IllegalArgumentException("Tài khoản chưa được gán chi nhánh.");
-        }
 
         Set<String> names = new HashSet<>();
         for (ServiceExcelRowRequest row : request.getServices()) {
@@ -72,8 +69,10 @@ public class ServiceImportService {
     private void processUrlImportTask(String taskId, List<ServiceExcelRowRequest> rows, Long hotelId) {
         try {
             updateStatus(taskId, hotelId, 10, "Đang xác nhận chi nhánh...", "PROCESSING", false);
-            Hotel hotel = hotelRepository.findById(hotelId)
-                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy chi nhánh của tài khoản."));
+            Hotel hotel = hotelId == null
+                    ? null
+                    : hotelRepository.findById(hotelId)
+                            .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy chi nhánh của tài khoản."));
             List<Service> servicesToSave = new ArrayList<>();
             for (int index = 0; index < rows.size(); index++) {
                 ServiceExcelRowRequest row = rows.get(index);

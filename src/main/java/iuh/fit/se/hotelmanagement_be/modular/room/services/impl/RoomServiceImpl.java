@@ -496,8 +496,11 @@ public class RoomServiceImpl implements RoomService {
             LocalDateTime checkIn,
             LocalDateTime checkOut) {
         LocalDateTime fiveMinutesAgo = LocalDateTime.now().minusMinutes(5);
+        java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
+        boolean blockInUseToday = checkIn != null && !checkIn.toLocalDate().isAfter(today);
         return bookingDetailRepository.findAvailableRooms(hotelId, checkIn, checkOut, fiveMinutesAgo)
                 .stream()
+                .filter(room -> !blockInUseToday || room.getRoomStatus() != RoomStatus.IN_USE)
                 .map(this::toRoomResponse)
                 .toList();
     }

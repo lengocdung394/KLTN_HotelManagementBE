@@ -714,7 +714,8 @@ public class BookingServiceImpl implements BookingService {
                     .orElseThrow(() -> new AppException(ErrorCode.ROOM_NOT_FOUND));
 
             if (roomCheck.getRoomStatus() == RoomStatus.MAINTENANCE
-                    || roomCheck.getRoomStatus() == RoomStatus.CLEANING) {
+                    || roomCheck.getRoomStatus() == RoomStatus.CLEANING
+                    || (!checkInDate.isAfter(today) && roomCheck.getRoomStatus() == RoomStatus.IN_USE)) {
                 throw new AppException(ErrorCode.ROOM_NOT_AVAILABLE_FOR_BOOKING);
             }
 

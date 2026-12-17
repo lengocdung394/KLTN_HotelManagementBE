@@ -200,7 +200,9 @@ public class HotelServiceServiceImpl implements HotelServiceService {
         addChange(changes, "Đơn vị", oldUnit, savedService.getUnit());
         addChange(changes, "Danh mục", oldCategory, savedService.getCategory());
         addChange(changes, "Trạng thái", oldActive, savedService.getActive());
-        addChange(changes, "Hình ảnh", oldImageUrl, savedService.getImageUrl());
+        if (!Objects.equals(oldImageUrl, savedService.getImageUrl())) {
+            changes.put("Hình ảnh", "Đã cập nhật");
+        }
 
         publishServiceUpdate(savedService, response, changes);
         return response;

@@ -4,6 +4,7 @@ import iuh.fit.se.hotelmanagement_be.exception.AppException;
 import iuh.fit.se.hotelmanagement_be.exception.ErrorCode;
 import iuh.fit.se.hotelmanagement_be.modular.auth.entities.Account;
 import iuh.fit.se.hotelmanagement_be.modular.booking.entities.Booking;
+import iuh.fit.se.hotelmanagement_be.modular.booking.services.impl.BookingSocketEmitter;
 import iuh.fit.se.hotelmanagement_be.modular.payment.entities.CheckoutRefund;
 import iuh.fit.se.hotelmanagement_be.modular.payment.entities.CheckoutRefundStatus;
 import iuh.fit.se.hotelmanagement_be.modular.payment.entities.Order;
@@ -34,6 +35,7 @@ public class CheckoutRefundService {
     CheckoutRefundRepository checkoutRefundRepository;
     PaymentRepository paymentRepository;
     RefundBankDetailsCrypto bankDetailsCrypto;
+    BookingSocketEmitter bookingSocketEmitter;
 
     public List<CheckoutRefundResponse> getRefunds(Account account) {
         List<CheckoutRefund> refunds;
@@ -59,7 +61,16 @@ public class CheckoutRefundService {
             throw new AppException(ErrorCode.CHECKOUT_REFUND_INVALID_STATUS);
         }
         setBankDetails(refund, request);
-        return toResponse(checkoutRefundRepository.save(refund));
+        CheckoutRefund saved = checkoutRefundRepository.save(refund);
+        Booking booking = saved.getBooking();
+        if (booking != null && booking.getHotel() != null && booking.getHotel().getId() != null) {
+            bookingSocketEmitter.emitRefundCompleted(
+                    booking.getHotel().getId(),
+                    booking.getId(),
+                    saved.getAmount()
+            );
+        }
+        return toResponse(saved);
     }
 
     public CheckoutRefundBankDetailsResponse getBankDetails(String refundId, Account account) {
@@ -100,7 +111,16 @@ public class CheckoutRefundService {
         if (request != null && request.getNote() != null && !request.getNote().isBlank()) {
             refund.setNote(request.getNote().trim());
         }
-        return toResponse(checkoutRefundRepository.save(refund));
+        CheckoutRefund saved = checkoutRefundRepository.save(refund);
+        Booking booking = saved.getBooking();
+        if (booking != null && booking.getHotel() != null && booking.getHotel().getId() != null) {
+            bookingSocketEmitter.emitRefundCompleted(
+                    booking.getHotel().getId(),
+                    booking.getId(),
+                    saved.getAmount()
+            );
+        }
+        return toResponse(saved);
     }
 
     @Transactional
@@ -159,7 +179,16 @@ public class CheckoutRefundService {
         if (request != null && request.getNote() != null && !request.getNote().isBlank()) {
             refund.setNote(request.getNote().trim());
         }
-        return toResponse(checkoutRefundRepository.save(refund));
+        CheckoutRefund saved = checkoutRefundRepository.save(refund);
+        Booking booking = saved.getBooking();
+        if (booking != null && booking.getHotel() != null && booking.getHotel().getId() != null) {
+            bookingSocketEmitter.emitRefundCompleted(
+                    booking.getHotel().getId(),
+                    booking.getId(),
+                    saved.getAmount()
+            );
+        }
+        return toResponse(saved);
     }
 
     private CheckoutRefund getRefundForAccount(String refundId, Account account) {

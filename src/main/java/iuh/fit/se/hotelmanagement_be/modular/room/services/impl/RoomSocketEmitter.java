@@ -122,8 +122,12 @@ public class RoomSocketEmitter {
                     : NotificationType.ROOM_UPDATED;
 
             String referenceId = getRoomReferenceId(roomData);
+            Object rawRoomNumber = roomData instanceof Map<?, ?> map ? map.get("roomNumber") : null;
+            String roomLabel = rawRoomNumber == null || String.valueOf(rawRoomNumber).isBlank()
+                    ? "Một phòng mới"
+                    : "Phòng " + rawRoomNumber;
             String description = created
-                    ? "Một phòng mới vừa được thêm vào chi nhánh."
+                    ? roomLabel + " vừa được thêm vào chi nhánh."
                     : buildRoomUpdateDescription(roomData);
 
             notificationService.createAndPublish(

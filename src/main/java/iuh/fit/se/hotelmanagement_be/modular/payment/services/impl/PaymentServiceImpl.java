@@ -239,7 +239,7 @@ public class PaymentServiceImpl implements PaymentService {
             linkExpiredAt = expiredAt;
             paymentMessage = booking != null && booking.getBookingStatus() == BookingStatus.PENDING
                     ? "Tạo link PayOS thành công (hết hạn khi booking hết thời gian giữ)"
-                    : "Tạo link PayOS thành công (có hiệu lực 5 phút)";
+                    : "Tạo link PayOS thành công (có hiệu lực " + timeoutMinutes + " phút)";
 
             if (order.getPaymentOrderCodes() == null) {
                 order.setPaymentOrderCodes(new ArrayList<>());

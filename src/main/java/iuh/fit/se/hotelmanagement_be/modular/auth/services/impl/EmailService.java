@@ -311,6 +311,24 @@ public class EmailService {
             String promotionName,
             String promotionCode,
             boolean paymentDueWithinFiveMinutes) {
+        sendBookingCreatedEmail(
+                email, customerName, bookingId, hotelName, bookingDetails,
+                priceSummary, promotionName, promotionCode, paymentDueWithinFiveMinutes, 5);
+    }
+
+    @Async("emailTaskExecutor")
+    public void sendBookingCreatedEmail(
+            String email,
+            String customerName,
+            String bookingId,
+            String hotelName,
+            List<BookingRoomEmailDetail> bookingDetails,
+            BookingPriceSummary priceSummary,
+            String promotionName,
+            String promotionCode,
+            boolean paymentDueWithinFiveMinutes,
+            int paymentTimeoutMinutes) {
+        int effectiveTimeout = paymentTimeoutMinutes >= 1 ? paymentTimeoutMinutes : 5;
         String subject = "Xác nhận đặt phòng " + bookingId;
         String plainBookingDetails = bookingDetails.stream()
                 .map(detail -> "Phòng " + valueOrDash(detail.roomNumber())
@@ -333,7 +351,7 @@ public class EmailService {
         }
         appendBookingPriceSummaryPlain(plain, priceSummary);
         if (paymentDueWithinFiveMinutes) {
-            plain.append("\nLưu ý: Vui lòng thanh toán trong vòng 5 phút kể từ thời điểm tạo booking để giữ phòng. "
+            plain.append("\nLưu ý: Vui lòng thanh toán trong vòng ").append(effectiveTimeout).append(" phút kể từ thời điểm tạo booking để giữ phòng. "
                     + "Sau thời gian này, booking có thể hết hạn và phòng được mở lại.\n");
         }
         plain.append("\nTrân trọng,\n").append(hotelName);
@@ -351,7 +369,7 @@ public class EmailService {
         if (paymentDueWithinFiveMinutes) {
             content.append(notice(
                     "Lưu ý để giữ phòng",
-                    "Vui lòng thanh toán trong vòng 5 phút kể từ thời điểm tạo booking. Sau thời gian này, booking có thể hết hạn và phòng được mở lại.",
+                    "Vui lòng thanh toán trong vòng " + effectiveTimeout + " phút kể từ thời điểm tạo booking. Sau thời gian này, booking có thể hết hạn và phòng được mở lại.",
                     "#fff7ed",
                     "#9a3412"));
         }

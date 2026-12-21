@@ -331,7 +331,8 @@ public class BookingServiceImpl implements BookingService {
                         priceSummary,
                         promotionName,
                         promotionCode,
-                        paymentDueWithinFiveMinutes
+                        paymentDueWithinFiveMinutes,
+                        hotel != null ? hotel.getEffectivePaymentTimeoutMinutes() : Hotel.DEFAULT_PAYMENT_TIMEOUT_MINUTES
                 ));
     }
 

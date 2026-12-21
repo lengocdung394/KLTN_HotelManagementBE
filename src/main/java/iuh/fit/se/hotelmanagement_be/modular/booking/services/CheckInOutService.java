@@ -3,6 +3,7 @@ package iuh.fit.se.hotelmanagement_be.modular.booking.services;
 import iuh.fit.se.hotelmanagement_be.modular.booking.entities.BookingDetail;
 import iuh.fit.se.hotelmanagement_be.modular.booking.entities.enums.BookingStatus;
 import iuh.fit.se.hotelmanagement_be.modular.booking.entities.enums.BookingStatusType;
+import iuh.fit.se.hotelmanagement_be.modular.booking.requests.CheckoutPreparationRequest;
 import iuh.fit.se.hotelmanagement_be.modular.booking.requests.CheckoutRequest;
 import iuh.fit.se.hotelmanagement_be.modular.booking.responses.BookingDetailForCheckInOutResponse;
 import iuh.fit.se.hotelmanagement_be.modular.booking.responses.BookingDetailResponse;
@@ -31,7 +32,7 @@ public interface CheckInOutService {
 
     BookingResponse processBulkCheckIn(String bookingId, List<String> bookingDetailIds, String employeeId);
 
-    BookingResponse prepareBulkCheckOut(String bookingId, List<String> bookingDetailIds);
+    BookingResponse prepareBulkCheckOut(String bookingId, CheckoutPreparationRequest request);
 
     BigDecimal previewLateCheckOutFee(BookingDetail detail, LocalDateTime actualCheckOut);
 

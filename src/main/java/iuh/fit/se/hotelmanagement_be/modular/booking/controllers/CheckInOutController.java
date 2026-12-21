@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import iuh.fit.se.hotelmanagement_be.modular.auth.entities.Account;
 import iuh.fit.se.hotelmanagement_be.modular.booking.responses.BookingResponse;
+import iuh.fit.se.hotelmanagement_be.modular.booking.requests.CheckoutPreparationRequest;
 import iuh.fit.se.hotelmanagement_be.modular.booking.requests.CheckoutRequest;
 import iuh.fit.se.hotelmanagement_be.modular.booking.services.CheckInOutService;
 import lombok.AccessLevel;
@@ -44,11 +45,11 @@ public class CheckInOutController {
 
     @PreAuthorize("hasAuthority('MANAGE_CHECKIN_CHECKOUT')")
     @PostMapping("/{bookingId}/check-out/prepare")
-    @Operation(summary = "Tính và lưu phụ thu check-out trễ trước khi thanh toán")
+    @Operation(summary = "Tính phí check-out trễ và lưu phụ thu phát sinh trước khi thanh toán")
     public ResponseEntity<BookingResponse> prepareBulkCheckOut(
             @PathVariable String bookingId,
-            @RequestBody List<String> bookingDetailIds) {
-        return ResponseEntity.ok(checkInOutService.prepareBulkCheckOut(bookingId, bookingDetailIds));
+            @jakarta.validation.Valid @RequestBody CheckoutPreparationRequest request) {
+        return ResponseEntity.ok(checkInOutService.prepareBulkCheckOut(bookingId, request));
     }
 
     /**

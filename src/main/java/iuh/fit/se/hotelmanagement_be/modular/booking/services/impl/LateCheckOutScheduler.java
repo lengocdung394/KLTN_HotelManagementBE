@@ -4,6 +4,7 @@ import iuh.fit.se.hotelmanagement_be.modular.booking.entities.Booking;
 import iuh.fit.se.hotelmanagement_be.modular.booking.entities.BookingDetail;
 import iuh.fit.se.hotelmanagement_be.modular.booking.entities.SurchargeCalculator;
 import iuh.fit.se.hotelmanagement_be.modular.booking.entities.enums.BookingStatusType;
+import iuh.fit.se.hotelmanagement_be.modular.booking.requests.CheckoutPreparationRequest;
 import iuh.fit.se.hotelmanagement_be.modular.booking.repositories.BookingDetailRepository;
 import iuh.fit.se.hotelmanagement_be.modular.booking.responses.LateCheckOutBookingNotificationResponse;
 import iuh.fit.se.hotelmanagement_be.modular.booking.responses.LateRoomDetailResponse;
@@ -85,7 +86,11 @@ public class LateCheckOutScheduler {
                     .map(BookingDetail::getId)
                     .toList();
             if (!detailIdsWithUpdatedSurcharge.isEmpty()) {
-                checkInOutService.prepareBulkCheckOut(booking.getId(), detailIdsWithUpdatedSurcharge);
+                checkInOutService.prepareBulkCheckOut(
+                        booking.getId(),
+                        CheckoutPreparationRequest.builder()
+                                .bookingDetailIds(detailIdsWithUpdatedSurcharge)
+                                .build());
             }
 
             List<LateRoomDetailResponse> roomDtos = details.stream().map(detail -> {

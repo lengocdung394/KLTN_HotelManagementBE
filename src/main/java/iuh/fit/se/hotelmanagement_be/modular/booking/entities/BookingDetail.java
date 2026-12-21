@@ -85,6 +85,8 @@ public class BookingDetail {
 
     BigDecimal otherSurcharges = BigDecimal.ZERO;  // Các phụ thu khác (nếu có)
 
+    @Column(length = 500)
+    String otherSurchargeReason;
 
     // MỚI THÊM: Lưu lại chính xác thời điểm phòng này bị bấm hủy
     @Column(name = "cancelled_at")

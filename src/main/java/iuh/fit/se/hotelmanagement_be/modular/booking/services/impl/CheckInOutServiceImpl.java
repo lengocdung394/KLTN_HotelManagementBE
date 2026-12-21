@@ -17,6 +17,8 @@ import iuh.fit.se.hotelmanagement_be.modular.booking.entities.SurchargeCalculato
 import iuh.fit.se.hotelmanagement_be.modular.booking.entities.enums.BookingStatus;
 import iuh.fit.se.hotelmanagement_be.modular.booking.entities.enums.BookingStatusType;
 import iuh.fit.se.hotelmanagement_be.modular.booking.requests.CheckoutRequest;
+import iuh.fit.se.hotelmanagement_be.modular.booking.requests.CheckoutPreparationRequest;
+import iuh.fit.se.hotelmanagement_be.modular.booking.requests.CheckoutSurchargeRequest;
 import iuh.fit.se.hotelmanagement_be.modular.booking.requests.CheckoutRefundBankDetailsRequest;
 import iuh.fit.se.hotelmanagement_be.modular.booking.repositories.BookingDetailRepository;
 import iuh.fit.se.hotelmanagement_be.modular.booking.repositories.BookingRepository;
@@ -59,8 +61,10 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -206,6 +210,7 @@ public class CheckInOutServiceImpl implements CheckInOutService {
                     .otherSurcharges(detail.getOtherSurcharges() != null
                             ? detail.getOtherSurcharges().doubleValue()
                             : 0.0)
+                    .otherSurchargeReason(detail.getOtherSurchargeReason())
                     .paymentStatus(paymentStatus)
                     .bookingDetailStatus(detail.getStatus() != null ? detail.getStatus().name() : null)
                     .roomPaid(isPaid)
@@ -375,19 +380,43 @@ public class CheckInOutServiceImpl implements CheckInOutService {
     }
     @Transactional
     @Override
-    public BookingResponse prepareBulkCheckOut(String bookingId, List<String> bookingDetailIds) {
+    public BookingResponse prepareBulkCheckOut(String bookingId, CheckoutPreparationRequest request) {
         Booking booking = bookingRepository.findByIdForUpdate(bookingId)
                 .orElseThrow(() -> new AppException(ErrorCode.BOOKING_NOT_FOUND));
         if (booking.getBookingStatus() == BookingStatus.COMPLETED) {
             return bookingService.toBookingResponse(booking);
         }
 
+        Map<String, CheckoutSurchargeRequest> surchargesByDetailId = new HashMap<>();
+        for (CheckoutSurchargeRequest surcharge : request.getSurcharges() == null
+                ? List.<CheckoutSurchargeRequest>of()
+                : request.getSurcharges()) {
+            if (!request.getBookingDetailIds().contains(surcharge.getBookingDetailId())
+                    || surchargesByDetailId.putIfAbsent(surcharge.getBookingDetailId(), surcharge) != null
+                    || surcharge.getAmount() == null
+                    || surcharge.getAmount().signum() < 0
+                    || (surcharge.getAmount().signum() > 0
+                    && (surcharge.getReason() == null || surcharge.getReason().isBlank()))) {
+                throw new AppException(ErrorCode.CHECKOUT_SURCHARGE_INVALID);
+            }
+        }
+
         LocalDateTime now = LocalDateTime.now();
-        for (String detailId : bookingDetailIds == null ? List.<String>of() : bookingDetailIds) {
+        for (String detailId : request.getBookingDetailIds()) {
             BookingDetail targetDetail = booking.getBookingDetails().stream()
                     .filter(detail -> detail.getId().equals(detailId))
                     .findFirst()
                     .orElseThrow(() -> new AppException(ErrorCode.BOOKING_DETAIL_NOT_FOUND));
+            CheckoutSurchargeRequest surcharge = surchargesByDetailId.get(detailId);
+            if (surcharge != null) {
+                if (targetDetail.getStatus() != BookingStatusType.CHECKED_IN) {
+                    throw new AppException(ErrorCode.CHECKOUT_SURCHARGE_INVALID);
+                }
+                targetDetail.setOtherSurcharges(surcharge.getAmount());
+                targetDetail.setOtherSurchargeReason(surcharge.getAmount().signum() > 0
+                        ? surcharge.getReason().trim()
+                        : null);
+            }
             if (targetDetail.getStatus() != BookingStatusType.CHECKED_IN
                     || targetDetail.getCheckoutTime() == null
                     || !now.isAfter(targetDetail.getCheckoutTime())) {

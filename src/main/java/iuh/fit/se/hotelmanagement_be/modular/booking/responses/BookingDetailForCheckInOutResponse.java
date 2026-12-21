@@ -38,6 +38,7 @@ public class BookingDetailForCheckInOutResponse {
     Double earlyCheckInFee;             // Phụ phí check-in sớm dự kiến
     Double lateCheckOutFee;             // Phụ phí check-out trễ đã tính
     Double otherSurcharges;
+    String otherSurchargeReason;
     Double estimatedEarlyCheckInFee;    // Ước tính phụ phí nếu check-in ngay
     String paymentStatus;               // Trạng thái thanh toán (OPEN, CLOSED...)
     String bookingDetailStatus;

@@ -998,9 +998,12 @@ public class BookingCancellationService {
     @Transactional
     public void expirePendingBooking(String bookingId) {
         Booking booking = bookingRepository.findByIdForUpdate(bookingId).orElse(null);
+        int timeoutMinutes = (booking != null && booking.getHotel() != null)
+                ? booking.getHotel().getEffectivePaymentTimeoutMinutes()
+                : iuh.fit.se.hotelmanagement_be.modular.branch.entities.Hotel.DEFAULT_PAYMENT_TIMEOUT_MINUTES;
         if (booking == null || booking.getBookingStatus() != BookingStatus.PENDING
                 || booking.getCreatedAt() == null
-                || booking.getCreatedAt().isAfter(LocalDateTime.now().minusMinutes(5))) {
+                || booking.getCreatedAt().isAfter(LocalDateTime.now().minusMinutes(timeoutMinutes))) {
             return;
         }
         if (cancellationRepository.findByBookingId(bookingId).isPresent()) {

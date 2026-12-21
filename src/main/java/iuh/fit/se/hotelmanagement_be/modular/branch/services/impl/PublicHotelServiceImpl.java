@@ -70,6 +70,7 @@ public class PublicHotelServiceImpl implements PublicHotelService {
                 .address(hotel.getAddress())
                 .phone(hotel.getPhone())
                 .provinceName(hotel.getProvinceName())
+                .paymentTimeoutMinutes(hotel.getEffectivePaymentTimeoutMinutes())
                 .startingPrice(startingPrice)
                 .imageUrls(hotel.getImageUrls() == null ? List.of() : List.copyOf(hotel.getImageUrls()))
                 .build();

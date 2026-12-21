@@ -495,10 +495,15 @@ public class RoomServiceImpl implements RoomService {
             Long hotelId,
             LocalDateTime checkIn,
             LocalDateTime checkOut) {
-        LocalDateTime fiveMinutesAgo = LocalDateTime.now().minusMinutes(5);
+        int timeoutMinutes = hotelId == null
+                ? Hotel.DEFAULT_PAYMENT_TIMEOUT_MINUTES
+                : hotelRepository.findById(hotelId)
+                        .map(Hotel::getEffectivePaymentTimeoutMinutes)
+                        .orElse(Hotel.DEFAULT_PAYMENT_TIMEOUT_MINUTES);
+        LocalDateTime paymentHoldCutoff = LocalDateTime.now().minusMinutes(timeoutMinutes);
         java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
         boolean blockInUseToday = checkIn != null && !checkIn.toLocalDate().isAfter(today);
-        return bookingDetailRepository.findAvailableRooms(hotelId, checkIn, checkOut, fiveMinutesAgo)
+        return bookingDetailRepository.findAvailableRooms(hotelId, checkIn, checkOut, paymentHoldCutoff)
                 .stream()
                 .filter(room -> !blockInUseToday || room.getRoomStatus() != RoomStatus.IN_USE)
                 .map(this::toRoomResponse)

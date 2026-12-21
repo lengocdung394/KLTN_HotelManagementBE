@@ -25,19 +25,27 @@ public class BookingExpiryScheduler {
 
     @Scheduled(fixedRate = 5000)
     public void releaseExpiredPendingBookings() {
-        LocalDateTime threshold = LocalDateTime.now().minusMinutes(5);
+        LocalDateTime now = LocalDateTime.now();
+        // Lấy toàn bộ booking PENDING đã tạo từ >= 1 phút trước (mức tối thiểu cho phép) rồi đối chiếu theo timeout riêng từng chi nhánh
+        LocalDateTime minThreshold = now.minusMinutes(iuh.fit.se.hotelmanagement_be.modular.branch.entities.Hotel.MIN_PAYMENT_TIMEOUT_MINUTES);
 
-        List<Booking> expiredBookings = bookingRepository.findExpiredPendingBookings(threshold, BookingStatus.PENDING);
+        List<Booking> candidateBookings = bookingRepository.findExpiredPendingBookings(minThreshold, BookingStatus.PENDING);
 
-        if (expiredBookings.isEmpty()) {
+        if (candidateBookings.isEmpty()) {
             return;
         }
 
-        for (Booking booking : expiredBookings) {
+        for (Booking booking : candidateBookings) {
             if (booking.getBookingStatus() != BookingStatus.PENDING) {
                 continue;
             }
             if ("CASH".equalsIgnoreCase(booking.getPaymentMethod())) {
+                continue;
+            }
+            int timeoutMinutes = booking.getHotel() != null
+                    ? booking.getHotel().getEffectivePaymentTimeoutMinutes()
+                    : iuh.fit.se.hotelmanagement_be.modular.branch.entities.Hotel.DEFAULT_PAYMENT_TIMEOUT_MINUTES;
+            if (booking.getCreatedAt() == null || !booking.getCreatedAt().isBefore(now.minusMinutes(timeoutMinutes))) {
                 continue;
             }
             try {
@@ -48,8 +56,9 @@ public class BookingExpiryScheduler {
                         continue;
                     }
                     if ("UNAVAILABLE".equals(paymentStatus.get("gatewayStatus"))) {
-                        if (booking.getCreatedAt() != null && booking.getCreatedAt().isBefore(LocalDateTime.now().minusMinutes(10))) {
-                            log.warn("Force releasing expired pending booking after 10m timeout even though PayOS status was UNAVAILABLE: bookingId={}", booking.getId());
+                        int forceReleaseMinutes = timeoutMinutes + 5;
+                        if (booking.getCreatedAt().isBefore(now.minusMinutes(forceReleaseMinutes))) {
+                            log.warn("Force releasing expired pending booking after {}m timeout even though PayOS status was UNAVAILABLE: bookingId={}", forceReleaseMinutes, booking.getId());
                         } else {
                             log.warn("Deferring expiry because PayOS status could not be verified: bookingId={}, orderId={}",
                                     booking.getId(), booking.getOrder().getId());

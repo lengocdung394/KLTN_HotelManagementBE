@@ -145,11 +145,19 @@ public class SuperAdminServiceImpl implements SuperAdminService {
         Role managerRole = roleRepository.findByCode("ROLE_MANAGER")
                 .orElseThrow(() -> new IllegalStateException("Chưa cấu hình ROLE_MANAGER"));
 
+        Integer timeoutMinutes = request.getPaymentTimeoutMinutes() != null
+                ? request.getPaymentTimeoutMinutes()
+                : Hotel.DEFAULT_PAYMENT_TIMEOUT_MINUTES;
+        if (timeoutMinutes < Hotel.MIN_PAYMENT_TIMEOUT_MINUTES || timeoutMinutes > Hotel.MAX_PAYMENT_TIMEOUT_MINUTES) {
+            throw new IllegalArgumentException("Thời gian chờ thanh toán phải từ 1 đến 1440 phút");
+        }
+
         Hotel hotel = hotelRepository.save(Hotel.builder()
                 .name(request.getName().trim())
                 .address(request.getAddress().trim())
                 .phone(request.getPhone().trim())
                 .provinceName(provinceName)
+                .paymentTimeoutMinutes(timeoutMinutes)
                 .build());
 
         // Account hiện đăng nhập bằng email; username admin cần là email hợp lệ.
@@ -326,6 +334,7 @@ public class SuperAdminServiceImpl implements SuperAdminService {
                 .address(hotel.getAddress())
                 .phone(hotel.getPhone())
                 .provinceName(hotel.getProvinceName())
+                .paymentTimeoutMinutes(hotel.getEffectivePaymentTimeoutMinutes())
                 .employeeCount(employeeCount)
                 .bookingCount(bookings.size())
                 .totalRevenue(totalRevenue)
@@ -362,6 +371,13 @@ public class SuperAdminServiceImpl implements SuperAdminService {
         hotel.setAddress(address);
         hotel.setPhone(phone);
         hotel.setProvinceName(provinceName);
+        if (request.getPaymentTimeoutMinutes() != null) {
+            int timeoutMinutes = request.getPaymentTimeoutMinutes();
+            if (timeoutMinutes < Hotel.MIN_PAYMENT_TIMEOUT_MINUTES || timeoutMinutes > Hotel.MAX_PAYMENT_TIMEOUT_MINUTES) {
+                throw new IllegalArgumentException("Thời gian chờ thanh toán phải từ 1 đến 1440 phút");
+            }
+            hotel.setPaymentTimeoutMinutes(timeoutMinutes);
+        }
         return summarizeBranch(hotelRepository.save(hotel));
     }
 

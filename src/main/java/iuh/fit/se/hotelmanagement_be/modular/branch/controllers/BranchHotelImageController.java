@@ -67,6 +67,55 @@ public class BranchHotelImageController {
                 .build());
     }
 
+    public record BranchPaymentTimeoutRequest(
+            @jakarta.validation.constraints.NotNull(message = "Thời gian chờ thanh toán không được để trống")
+            @jakarta.validation.constraints.Min(value = 1, message = "Thời gian chờ thanh toán tối thiểu là 1 phút")
+            @jakarta.validation.constraints.Max(value = 1440, message = "Thời gian chờ thanh toán tối đa là 1440 phút")
+            Integer paymentTimeoutMinutes
+    ) {}
+
+    public record BranchSettingsResponse(
+            Long hotelId,
+            String hotelName,
+            Integer paymentTimeoutMinutes
+    ) {}
+
+    @GetMapping("/settings")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_EMPLOYEE', 'ROLE_RECEPTIONIST', 'ROLE_STAFF')")
+    public ResponseEntity<ApiResponse<BranchSettingsResponse>> getBranchSettings(Authentication authentication) {
+        Hotel hotel = getCurrentHotel(authentication);
+        BranchSettingsResponse response = new BranchSettingsResponse(
+                hotel.getId(),
+                hotel.getName(),
+                hotel.getEffectivePaymentTimeoutMinutes()
+        );
+        return ResponseEntity.ok(ApiResponse.<BranchSettingsResponse>builder()
+                .code(200)
+                .message("Lấy cài đặt chi nhánh thành công.")
+                .result(response)
+                .build());
+    }
+
+    @PutMapping("/settings")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_MANAGER')")
+    public ResponseEntity<ApiResponse<BranchSettingsResponse>> updateBranchSettings(
+            @Valid @RequestBody BranchPaymentTimeoutRequest request,
+            Authentication authentication) {
+        Hotel hotel = getCurrentHotel(authentication);
+        hotel.setPaymentTimeoutMinutes(request.paymentTimeoutMinutes());
+        Hotel saved = hotelRepository.save(hotel);
+        BranchSettingsResponse response = new BranchSettingsResponse(
+                saved.getId(),
+                saved.getName(),
+                saved.getEffectivePaymentTimeoutMinutes()
+        );
+        return ResponseEntity.ok(ApiResponse.<BranchSettingsResponse>builder()
+                .code(200)
+                .message("Cập nhật thời gian chờ thanh toán chi nhánh thành công.")
+                .result(response)
+                .build());
+    }
+
     private Hotel getCurrentHotel(Authentication authentication) {
         Account account = (Account) authentication.getPrincipal();
         Long hotelId = account.getHotelId();

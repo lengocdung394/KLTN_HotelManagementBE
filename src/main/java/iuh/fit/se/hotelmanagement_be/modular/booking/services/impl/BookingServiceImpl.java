@@ -527,6 +527,9 @@ public class BookingServiceImpl implements BookingService {
                 .builder()
                 .hotelId(booking.getHotel() != null ? booking.getHotel().getId() : null)
                 .hotelName(booking.getHotel() != null ? booking.getHotel().getName() : null)
+                .paymentTimeoutMinutes(booking.getHotel() != null
+                        ? booking.getHotel().getEffectivePaymentTimeoutMinutes()
+                        : Hotel.DEFAULT_PAYMENT_TIMEOUT_MINUTES)
                 .orderId(order != null ? order.getId() : null)
                 .bookingId(booking.getId())
                 .customerId(booking.getCustomer() != null ? booking.getCustomer().getId() : null)
@@ -652,13 +655,16 @@ public class BookingServiceImpl implements BookingService {
             }
 
             // Never replace a requested room silently; report conflicts against the requested room.
+            int paymentTimeoutMinutes = booking.getHotel() != null
+                    ? booking.getHotel().getEffectivePaymentTimeoutMinutes()
+                    : Hotel.DEFAULT_PAYMENT_TIMEOUT_MINUTES;
             if (room != null) {
-                LocalDateTime fiveMinutesAgo = LocalDateTime.now().minusMinutes(5);
+                LocalDateTime holdCutoff = LocalDateTime.now().minusMinutes(paymentTimeoutMinutes);
                 long overlapping = bookingDetailRepository.countOverlappingBookings(
                         room.getId(),
                         detailReq.getCheckInTime(),
                         detailReq.getCheckOutTime(),
-                        fiveMinutesAgo
+                        holdCutoff
                 );
                 if (overlapping > 0) {
                     throw new AppException(ErrorCode.ROOM_ALREADY_BOOKED);
@@ -723,7 +729,7 @@ public class BookingServiceImpl implements BookingService {
                     roomCheck.getId(),
                     detailReq.getCheckInTime(),
                     detailReq.getCheckOutTime(),
-                    LocalDateTime.now().minusMinutes(5)
+                    LocalDateTime.now().minusMinutes(paymentTimeoutMinutes)
             );
 
             if (overlappingCount > 0) {
@@ -1205,10 +1211,13 @@ public class BookingServiceImpl implements BookingService {
 
         LocalDateTime startDateTime = startDate.atStartOfDay();
         LocalDateTime endDateTime = endDate.atTime(LocalTime.MAX);
-        LocalDateTime fiveMinutesAgo = LocalDateTime.now().minusMinutes(5);
+        int timeoutMinutes = hotelRepository.findById(hotelId)
+                .map(Hotel::getEffectivePaymentTimeoutMinutes)
+                .orElse(Hotel.DEFAULT_PAYMENT_TIMEOUT_MINUTES);
+        LocalDateTime holdCutoff = LocalDateTime.now().minusMinutes(timeoutMinutes);
 
         List<BookingDetail> activeDetails = bookingDetailRepository.findCalendarBookingsByDateRange(
-                hotelId, startDateTime, endDateTime, fiveMinutesAgo
+                hotelId, startDateTime, endDateTime, holdCutoff
         );
 
         Map<String, List<BookingDetail>> roomSchedulesMap = activeDetails.stream()
@@ -1224,7 +1233,7 @@ public class BookingServiceImpl implements BookingService {
 
                         if (booking.getBookingStatus() == BookingStatus.PENDING
                                 && booking.getCreatedAt() != null
-                                && booking.getCreatedAt().isBefore(fiveMinutesAgo)) {
+                                && booking.getCreatedAt().isBefore(holdCutoff)) {
                             return false;
                         }
 

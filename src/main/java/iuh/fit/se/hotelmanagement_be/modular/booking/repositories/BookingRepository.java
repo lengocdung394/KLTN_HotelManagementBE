@@ -103,6 +103,7 @@ public interface BookingRepository extends JpaRepository<Booking, String> {
     @Query("""
                 select b
                 from Booking b
+                left join fetch b.hotel
                 where b.bookingStatus = :status
                   and b.createdAt < :threshold
             """)

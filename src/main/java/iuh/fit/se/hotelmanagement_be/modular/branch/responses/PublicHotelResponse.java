@@ -13,6 +13,7 @@ public class PublicHotelResponse {
     private String address;
     private String phone;
     private String provinceName;
+    private Integer paymentTimeoutMinutes;
     private Double startingPrice;
     private List<String> imageUrls;
 }

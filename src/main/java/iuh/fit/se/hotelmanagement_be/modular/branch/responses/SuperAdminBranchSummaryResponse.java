@@ -16,6 +16,7 @@ public class SuperAdminBranchSummaryResponse {
     String address;
     String phone;
     String provinceName;
+    Integer paymentTimeoutMinutes;
     long employeeCount;
     long bookingCount;
     BigDecimal totalRevenue;

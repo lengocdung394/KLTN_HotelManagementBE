@@ -30,6 +30,31 @@ public class Hotel {
 
     String phone;
 
+    @Builder.Default
+    @Column(name = "payment_timeout_minutes")
+    Integer paymentTimeoutMinutes = 5;
+
+    public static final int DEFAULT_PAYMENT_TIMEOUT_MINUTES = 5;
+    public static final int MIN_PAYMENT_TIMEOUT_MINUTES = 1;
+    public static final int MAX_PAYMENT_TIMEOUT_MINUTES = 1440;
+
+    @PrePersist
+    void ensureDefaultPaymentTimeout() {
+        if (this.paymentTimeoutMinutes == null || this.paymentTimeoutMinutes < MIN_PAYMENT_TIMEOUT_MINUTES) {
+            this.paymentTimeoutMinutes = DEFAULT_PAYMENT_TIMEOUT_MINUTES;
+        }
+    }
+
+    @Transient
+    public int getEffectivePaymentTimeoutMinutes() {
+        if (this.paymentTimeoutMinutes == null
+                || this.paymentTimeoutMinutes < MIN_PAYMENT_TIMEOUT_MINUTES
+                || this.paymentTimeoutMinutes > MAX_PAYMENT_TIMEOUT_MINUTES) {
+            return DEFAULT_PAYMENT_TIMEOUT_MINUTES;
+        }
+        return this.paymentTimeoutMinutes;
+    }
+
     @ElementCollection
     @CollectionTable(name = "hotel_images", joinColumns = @JoinColumn(name = "hotel_id"))
     @Column(name = "image_url", nullable = false, length = 2048)

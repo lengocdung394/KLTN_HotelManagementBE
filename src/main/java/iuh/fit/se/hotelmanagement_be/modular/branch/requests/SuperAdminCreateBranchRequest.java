@@ -33,6 +33,10 @@ public class SuperAdminCreateBranchRequest {
     @NotBlank(message = "Tên tỉnh/thành phố không được để trống")
     String provinceName;
 
+    @jakarta.validation.constraints.Min(value = 1, message = "Thời gian chờ thanh toán tối thiểu là 1 phút")
+    @jakarta.validation.constraints.Max(value = 1440, message = "Thời gian chờ thanh toán tối đa là 1440 phút")
+    Integer paymentTimeoutMinutes;
+
     @Valid
     AdminAccountRequest adminAccount;
 

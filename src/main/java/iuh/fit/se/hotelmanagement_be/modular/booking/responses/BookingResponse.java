@@ -21,6 +21,7 @@ public class BookingResponse {
     String customerName;
     Long hotelId;
     String hotelName;
+    Integer paymentTimeoutMinutes;
     BookingStatus bookingStatus;
     BookingChannel bookingChannel;
     String paymentMethod;

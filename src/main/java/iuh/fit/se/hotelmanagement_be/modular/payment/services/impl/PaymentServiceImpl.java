@@ -146,12 +146,15 @@ public class PaymentServiceImpl implements PaymentService {
             throw new AppException(ErrorCode.ORDER_NOT_OPEN);
         }
         long now = Instant.now().getEpochSecond();
-        long expiredAt = now + 5 * 60L;
+        int timeoutMinutes = (booking != null && booking.getHotel() != null)
+                ? booking.getHotel().getEffectivePaymentTimeoutMinutes()
+                : iuh.fit.se.hotelmanagement_be.modular.branch.entities.Hotel.DEFAULT_PAYMENT_TIMEOUT_MINUTES;
+        long expiredAt = now + timeoutMinutes * 60L;
         if (booking != null && booking.getBookingStatus() == BookingStatus.PENDING) {
             if (booking.getCreatedAt() == null) {
                 throw new AppException(ErrorCode.ORDER_NOT_OPEN);
             }
-            expiredAt = booking.getCreatedAt().plusMinutes(5)
+            expiredAt = booking.getCreatedAt().plusMinutes(timeoutMinutes)
                     .atZone(ZoneId.of("Asia/Ho_Chi_Minh"))
                     .toEpochSecond();
             if (expiredAt <= now) {

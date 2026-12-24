@@ -37,3 +37,10 @@ out/
 
 ### VS Code ###
 .vscode/
+
+### Local tools & JVM crash logs ###
+hs_err_pid*.log
+replay_pid*.log
+run.bat
+.codegraph/
+.agents/

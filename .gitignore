@@ -37,3 +37,17 @@ out/
 
 ### VS Code ###
 .vscode/
+
+### Local tools & JVM crash logs ###
+hs_err_pid*.log
+replay_pid*.log
+run.bat
+.codegraph/
+.agents/
+
+### Local sample SQL & thesis notes (kept locally, untracked from GitHub) ###
+sample_data_test.sql
+seed_all_branch_accounts.sql
+seed_reviews.sql
+HUONG_DAN_DU_LIEU_MAU_TEST_LUONG_NHAN_VIEN.md
+NGHIEN_CUU_UNG_DUNG_AI_KHOA_LUAN_TOT_NGHIEP.md
